@@ -1,47 +1,82 @@
-<!DOCTYPE HTML>
-<html>
-	<head>
-		<meta charset="UTF-8">
-		<title>Corkwing Wrasse RNA-seq Reports</title>
-	</head>
-	<body>
-		<h1>Corkwing Wrasse RNA-seq Analysis</h1>
-		<p>Welcome! Below are links to the rendered HTML reports:</p>
-		<h2>Quality Control</h2>
-		<div>
-			<a href="chapter1_rnaseq/qc_reports/multiqc_raw.html">MultiQC Summary (Raw Reads)</a>
-		</div>
-		<div>
-			<a  href="chapter1_rnaseq/qc_reports/multiqc_trimmed.html">MultiQC Summary (Trimmed Reads)</a>
-		</div>
-		 <h2>Sample Clustering</h2>
-                <div>
-                        <a href="chapter1_rnaseq/DE_reports/PCA.html">PCA</a>
-                </div>
-		<h2>Differential Expression</h2>
-		<div>
-			<a href="chapter1_rnaseq/DE_reports/DE_model_comparison.html">DE Model Comparison</a>
-		</div>
-		<div>
-			<a href="chapter1_rnaseq/DE_reports/Tier_1_2_DE.html">Tier 1 and 2 DE</a>
-		</div>
-		<div>
-                        <a href="chapter1_rnaseq/DE_reports/pairwise_contrast.html">Pairwise DE</a>
-                </div>
-                <div>
-                        <a href="chapter1_rnaseq/DE_reports/Tier3_DE.html">Tier 3 DE</a>
-                </div>
-		<h2>Annotations</h2>
-		<div>
-			<a href="chapter1_rnaseq/annotations.html">Comparison of Annotation Sources</a>
-		</div>
-		<h2>Functional Enrichment</h2>
-		<div>
-			 <a href="chapter1_rnaseq/functional_enrichment.html">Functional Enrichment of the Tiers </a>
-		</div>
-                <h2>Expression Trajectories</h2>
-                <div>
-                        <a href="chapter1_rnaseq/expression_trajectories.html">Expression Trajectories</a>
-                </div>
-	</body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corkwing Wrasse RNA-seq Analysis Reports</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; max-width: 980px; margin: 2.5rem auto; padding: 0 1.2rem; color: #222; line-height: 1.55; }
+  h1 { font-size: 1.7rem; margin-bottom: 0.3rem; }
+  h2 { font-size: 1.15rem; margin-top: 2rem; border-bottom: 1px solid #ddd; padding-bottom: 0.25rem; }
+  .subtitle { color: #555; margin-top: 0; }
+  .note { background: #f6f8fa; border-left: 4px solid #8a9ba8; padding: 0.6rem 0.9rem; font-size: 0.92rem; }
+  ol { padding-left: 1.3rem; }
+  li { margin-bottom: 0.8rem; }
+  li a { font-weight: 600; text-decoration: none; color: #0b5cad; }
+  li a:hover { text-decoration: underline; }
+  .desc { display: block; color: #444; font-size: 0.93rem; }
+  footer { margin-top: 2.5rem; font-size: 0.85rem; color: #666; }
+</style>
+</head>
+<body>
+
+<h1>Corkwing Wrasse RNA-seq Analysis Reports</h1>
+<p class="subtitle">Temperature-dependent gene expression in Southern, Western and hybrid juvenile corkwing wrasse (<em>Symphodus melops</em>) reared at 12, 15 and 18&nbsp;&deg;C.</p>
+
+<p class="note">Analysis reports accompanying a manuscript in preparation. Interpretations in the published article take precedence.</p>
+
+<p>The reports are grouped by analysis step, following the structure of the repository. Code and data-processing scripts are available in the <a href="https://github.com/CarlotaMG/corkwing_wrasse">GitHub repository</a>.</p>
+
+<figure style="margin:1.5rem 0">
+  <a href="chapter1_rnaseq/chapter1_workflow.png"><img src="chapter1_rnaseq/chapter1_workflow.png" alt="Chapter 1 analysis workflow" style="width:100%;height:auto;border:1px solid #ddd;border-radius:6px"></a>
+  <figcaption style="font-size:0.88rem;color:#555;margin-top:0.4rem">Overview of the analysis workflow (click to enlarge).</figcaption>
+</figure>
+
+<h2>Transcriptome assembly and quantification</h2>
+<ol>
+  <li><a href="chapter1_rnaseq/qc_reports/multiqc_raw.html">MultiQC Summary (Raw Reads)</a>
+    <span class="desc">Read quality of the raw sequencing data across all samples.</span></li>
+  <li><a href="chapter1_rnaseq/qc_reports/multiqc_trimmed.html">MultiQC Summary (Trimmed Reads)</a>
+    <span class="desc">Read quality after adapter and quality trimming.</span></li>
+</ol>
+
+<h2>Sample clustering</h2>
+<ol start="3">
+  <li><a href="chapter1_rnaseq/DE_reports/PCA.html">Sample Clustering (PCA) and Morphometric Associations</a>
+    <span class="desc">Principal component analysis of all samples, associations of principal components with body length, weight and condition, and sensitivity to the Southern 18&nbsp;&deg;C individual L1158.</span></li>
+</ol>
+
+<h2>Differential expression</h2>
+<ol start="4">
+  <li><a href="chapter1_rnaseq/DE_reports/DE_model_comparison.html">Model Selection, Sample Structure and Family Effects</a>
+    <span class="desc">Comparison of additive and interaction DESeq2 models, the effect of body length, variance partitioning and family effects.</span></li>
+  <li><a href="chapter1_rnaseq/DE_reports/Tier_1_2_DE.html">Differential Expression Analysis and Gene Set Definition (Tiers 1, 2 and 2b)</a>
+    <span class="desc">Definition of conserved temperature-responsive genes (Tier 1), constitutive South&ndash;West divergence (Tier 2) and its temperature-dependent subset (Tier 2b).</span></li>
+  <li><a href="chapter1_rnaseq/DE_reports/Tier3_DE.html">Tier 3 Differential Expression Analysis (Hybrid Inheritance)</a>
+    <span class="desc">Classification of hybrid expression as conserved, additive, South-like, West-like or misexpressed at each temperature.</span></li>
+  <li><a href="chapter1_rnaseq/DE_reports/pairwise_contrast.html">Pairwise Differential Expression (Interaction Model)</a>
+    <span class="desc">Temperature contrasts within each origin and origin contrasts within each temperature, origin-specific responses and L1158 sensitivity analyses.</span></li>
+</ol>
+
+<h2>Annotation</h2>
+<ol start="8">
+  <li><a href="chapter1_rnaseq/annotations.html">Comparison and Integration of Annotation Sources</a>
+    <span class="desc">Comparison and integration of the functional annotations of the <em>de novo</em> transcriptome.</span></li>
+</ol>
+
+<h2>Functional enrichment</h2>
+<ol start="9">
+  <li><a href="chapter1_rnaseq/functional_enrichment.html">Functional Enrichment of Differential Expression Gene Sets</a>
+    <span class="desc">GO and KEGG enrichment (g:Profiler, custom backgrounds) of the tier gene sets, interaction genes and pairwise contrasts.</span></li>
+</ol>
+
+<h2>Expression trajectories</h2>
+<ol start="10">
+  <li><a href="chapter1_rnaseq/expression_trajectories.html">Expression Trajectories</a>
+    <span class="desc">Trajectories of each origin across temperatures in expression space, South&ndash;West divergence with temperature, and clustering of gene expression patterns.</span></li>
+</ol>
+
+<footer>Corkwing wrasse PhD project &middot; Chapter 1 (RNA-seq) &middot; <a href="https://github.com/CarlotaMG/corkwing_wrasse">github.com/CarlotaMG/corkwing_wrasse</a></footer>
+
+</body>
 </html>

@@ -11,9 +11,9 @@
 
 <meta name="author" content="Carlota Myhre de Gouveia" />
 
-<meta name="date" content="2026-10-08" />
+<meta name="date" content="2026-11-29" />
 
-<title>Differential Expression Analysis of Corwing Wrasse</title>
+<title>Pairwise Differential Expression (Interaction Model)</title>
 
 <script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
 // be compatible with the behavior of Pandoc < 2.8).
@@ -1277,6 +1277,83 @@ window.buildTabsets = function(tocID) {
 };
 
 </script>
+<script>
+window.initializeCodeFolding = function(show) {
+
+  // handlers for show-all and hide all
+  $("#rmd-show-all-code").click(function() {
+    $('div.r-code-collapse').each(function() {
+      $(this).collapse('show');
+    });
+  });
+  $("#rmd-hide-all-code").click(function() {
+    $('div.r-code-collapse').each(function() {
+      $(this).collapse('hide');
+    });
+  });
+
+  // index for unique code element ids
+  var currentIndex = 1;
+
+  // select all R code blocks
+  var rCodeBlocks = $('pre.r, pre.python, pre.bash, pre.sql, pre.cpp, pre.stan, pre.julia, pre.foldable');
+  rCodeBlocks.each(function() {
+    // skip if the block has fold-none class
+    if ($(this).hasClass('fold-none')) return;
+
+    // create a collapsable div to wrap the code in
+    var div = $('<div class="collapse r-code-collapse"></div>');
+    var showThis = (show || $(this).hasClass('fold-show')) && !$(this).hasClass('fold-hide');
+    var id = 'rcode-643E0F36' + currentIndex++;
+    div.attr('id', id);
+    $(this).before(div);
+    $(this).detach().appendTo(div);
+
+    // add a show code button right above
+    var showCodeText = $('<span>' + (showThis ? 'Hide' : 'Show') + '</span>');
+    var showCodeButton = $('<button type="button" class="btn btn-default btn-xs btn-secondary btn-sm code-folding-btn pull-right float-right"></button>');
+    showCodeButton.append(showCodeText);
+    showCodeButton
+        .attr('data-toggle', 'collapse')
+        .attr('data-bs-toggle', 'collapse') // BS5
+        .attr('data-target', '#' + id)
+        .attr('data-bs-target', '#' + id)   // BS5
+        .attr('aria-expanded', showThis)
+        .attr('aria-controls', id);
+
+    var buttonRow = $('<div class="row"></div>');
+    var buttonCol = $('<div class="col-md-12"></div>');
+
+    buttonCol.append(showCodeButton);
+    buttonRow.append(buttonCol);
+
+    div.before(buttonRow);
+
+    // show the div if necessary
+    if (showThis) div.collapse('show');
+
+    // update state of button on show/hide
+    //   * Change text
+    //   * add a class for intermediate states styling
+    div.on('hide.bs.collapse', function () {
+      showCodeText.text('Show');
+      showCodeButton.addClass('btn-collapsing');
+    });
+    div.on('hidden.bs.collapse', function () {
+      showCodeButton.removeClass('btn-collapsing');
+    });
+    div.on('show.bs.collapse', function () {
+      showCodeText.text('Hide');
+      showCodeButton.addClass('btn-expanding');
+    });
+    div.on('shown.bs.collapse', function () {
+      showCodeButton.removeClass('btn-expanding');
+    });
+
+  });
+
+}
+</script>
 <style type="text/css">.hljs-literal {
 color: #990073;
 }
@@ -1400,6 +1477,9 @@ display: none;
 </style>
 
 <!-- code folding -->
+<style type="text/css">
+.code-folding-btn { margin-bottom: 4px; }
+</style>
 
 
 
@@ -1477,12 +1557,20 @@ border-radius: 0px;
 
 <div id="header">
 
+<div class="btn-group pull-right float-right">
+<button type="button" class="btn btn-default btn-xs btn-secondary btn-sm dropdown-toggle" data-toggle="dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><span>Code</span> <span class="caret"></span></button>
+<ul class="dropdown-menu dropdown-menu-right" style="min-width: 50px;">
+<li><a id="rmd-show-all-code" href="#">Show All Code</a></li>
+<li><a id="rmd-hide-all-code" href="#">Hide All Code</a></li>
+</ul>
+</div>
 
 
-<h1 class="title toc-ignore">Differential Expression Analysis of Corwing
-Wrasse</h1>
+
+<h1 class="title toc-ignore">Pairwise Differential Expression
+(Interaction Model)</h1>
 <h4 class="author">Carlota Myhre de Gouveia</h4>
-<h4 class="date">2026-10-08</h4>
+<h4 class="date">2026-11-29</h4>
 
 </div>
 
@@ -1512,6 +1600,7 @@ temperature treatments.</li>
   library(ashr)
   library(readxl)
   library(VennDiagram)
+  futile.logger::flog.threshold(futile.logger::ERROR, name = &quot;VennDiagramLogger&quot;)  # no VennDiagram .log files
   library(grid)
   library(here)
   library(knitr)
@@ -1581,6 +1670,9 @@ sample_info &lt;- sample_info %&gt;%
     )
   )
 
+# Safety check: metadata rows must match count matrix columns exactly
+stopifnot(identical(sample_info$sample, colnames(abundance_matrix)))
+
 # Round counts and ensure non-negative integers
 abundance_matrix &lt;- round(
   pmax(abundance_matrix, 0)
@@ -1600,12 +1692,11 @@ tier1_genes &lt;- na.omit(
     &quot;results/functional_enrichment/tier1_shared_temperature_response/tier1_shared_temperature_genes.csv&quot;
   )$gene_id
 )
-# Tier 2 population-divergence genes
-tier2_genes &lt;- rownames(
+# Tier 2 population-divergence genes (South vs West, excluding interaction genes)
+tier2_genes &lt;- na.omit(
   read.csv(
-    &quot;results/DE/origin_contrast_additive_model/S_vs_W_significant_genes.csv&quot;,
-    row.names = 1
-  )
+    &quot;results/functional_enrichment/tier2_pop_divergence/tier2_pop_divergence_genes.csv&quot;
+  )$gene_id
 )
 # Tier 2b local adaptation candidate genes
 tier2b_genes &lt;- na.omit(
@@ -1615,9 +1706,26 @@ tier2b_genes &lt;- na.omit(
 )
 
 # Tier 3 misexpressed genes
+
 tier3_mis_genes &lt;- na.omit(
   read.csv(
     &quot;results/functional_enrichment/tier3_hybrid_inheritance/tier3_misexpressed_genes.csv&quot;
+  )$gene_id
+)
+
+# Tier 3 South-like genes
+
+tier3_parent_like_S_genes &lt;- na.omit(
+  read.csv(
+    &quot;results/functional_enrichment/tier3_hybrid_inheritance/tier3_parent_like_S_genes.csv&quot;
+  )$gene_id
+)
+
+# Tier 3 West-like genes
+
+tier3_parent_like_W_genes &lt;- na.omit(
+  read.csv(
+    &quot;results/functional_enrichment/tier3_hybrid_inheritance/tier3_parent_like_W_genes.csv&quot;
   )$gene_id
 )
 
@@ -1633,6 +1741,11 @@ tier2b_tier3_mis_genes &lt;- na.omit(
   read.csv(
     &quot;results/functional_enrichment/tier_intersections/tier2b_tier3_misexpressed.csv&quot;
   )$gene_id
+)
+
+# Annotation master table
+annotations &lt;- read_csv(
+  &quot;results/annotation/annotations.csv&quot;
 )
 
 # Define color pallets
@@ -2239,6 +2352,33 @@ plot_ma_with_counts &lt;- function(
     cex = 0.9
   )
 
+}
+
+# Summarise how many Trinity genes in a set map to unique annotated genome loci.
+# Uses the gene-level annotation table, in which genome_gene_id and
+# genome_coverage refer to the best-matching annotated genome mRNA
+# (highest coverage of the Trinity transcript).
+summarise_genome_mapping &lt;- function(gene_set, annotations, set_name) {
+
+  gene_set &lt;- unique(gene_set)
+
+  mapped &lt;- annotations %&gt;%
+    dplyr::filter(gene_id %in% gene_set, !is.na(genome_gene_id))
+
+  collapse_summary &lt;- tibble(
+    set             = set_name,
+    trinity_genes   = length(gene_set),
+    mapped_genes    = dplyr::n_distinct(mapped$gene_id),
+    unique_loci_all = dplyr::n_distinct(mapped$genome_gene_id),
+    unique_loci_40  = dplyr::n_distinct(
+      mapped$genome_gene_id[which(mapped$genome_coverage &gt;= 40)]
+    ),
+    unique_loci_70  = dplyr::n_distinct(
+      mapped$genome_gene_id[which(mapped$genome_coverage &gt;= 70)]
+    )
+  )
+
+  list(collapse_summary = collapse_summary, mapped = mapped)
 }
 
 # Venn diagrams
@@ -3439,9 +3579,16 @@ genes were differentially expressed between 12°C and 18°C. Furthermore,
 91.3% of genes differentially expressed between 15°C and 18°C were also
 identified in the 12°C vs 15°C comparison, whereas only 17.2% of genes
 from the 12°C vs 15°C comparison were retained in the 12°C vs 18°C
-contrast. These results indicate that a major transcriptional shift
-occurred between 12°C and 15°C but was not maintained at 18°C, resulting
-in a strong but largely transient response centered on 15°C.</p>
+contrast. Taken at face value, these results suggest a major
+transcriptional shift between 12°C and 15°C that was not maintained at
+18°C. However, only two Southern individuals were sampled at 18°C, and
+one of them (L1158) had a 12°C-like expression profile in all gene sets
+(see expression trajectories report). Including this individual pulls
+the Southern 18°C group toward the 12°C state and is expected to reduce
+the number of genes differing between 18°C and 12°C. The other Southern
+18°C individual (L1126) closely resembled the Southern 15°C fish. The
+apparent transient Southern response should therefore not be interpreted
+as a population-level pattern.</p>
 <p>Hybrid fish exhibited a third pattern. Although 6,035 genes were
 differentially expressed between 12°C and 15°C, 73.8% of these genes
 were also differentially expressed between 12°C and 18°C, while only 346
@@ -3688,8 +3835,10 @@ between Southern and Western fish (4,669 genes), followed by Southern
 and Hybrid fish (1,817 genes). In contrast, Western and Hybrid fish
 remained relatively similar across all temperatures, differing by only
 143 to 242 genes. These results indicate that transcriptional divergence
-among the two populations emerges primarily under elevated
-temperature.</p>
+between the two populations increases at elevated temperature. The
+magnitude of divergence involving Southern fish at 18°C is, however,
+inflated by the 12°C-like profile of one of the two Southern 18°C
+individuals (L1158; see expression trajectories report).</p>
 </div>
 <div id="ma-plots-1" class="section level3">
 <h3>MA plots</h3>
@@ -4194,9 +4343,12 @@ Southern versus Hybrid and Southern versus Western comparisons at 18°C.
 Consequently, 88.3% of genes diverging between Southern and Hybrid fish
 at 18°C were also divergent between Southern and Western fish. Together,
 these results indicate that population divergence at elevated
-temperature is driven primarily by the emergence of a distinct Southern
-transcriptional profile, whereas Western and Hybrid fish remain
-comparatively similar.</p>
+temperature is concentrated in contrasts involving Southern fish,
+whereas Western and Hybrid fish remain comparatively similar. The
+expression trajectory analyses suggest that this reflects both the
+continued response of Western (and Hybrid) fish between 15°C and 18°C,
+while the Southern individual L1126 changed little, and the 12°C-like
+profile of the second Southern individual (L1158).</p>
 </div>
 </div>
 </div>
@@ -4351,61 +4503,61 @@ sets</caption>
 <tr class="odd">
 <td align="left">W15_vs_W12</td>
 <td align="right">10287</td>
-<td align="right">370</td>
+<td align="right">302</td>
 <td align="right">629</td>
-<td align="right">328</td>
+<td align="right">305</td>
 <td align="right">23</td>
-<td align="right">62.4</td>
+<td align="right">60.0</td>
 <td align="right">64.4</td>
-<td align="right">21.9</td>
+<td align="right">21.0</td>
 <td align="right">51.1</td>
 </tr>
 <tr class="even">
 <td align="left">W18_vs_W12</td>
 <td align="right">13208</td>
-<td align="right">498</td>
+<td align="right">408</td>
 <td align="right">879</td>
-<td align="right">490</td>
+<td align="right">451</td>
 <td align="right">39</td>
-<td align="right">84.0</td>
+<td align="right">81.1</td>
 <td align="right">90.0</td>
-<td align="right">32.7</td>
+<td align="right">31.0</td>
 <td align="right">86.7</td>
 </tr>
 <tr class="odd">
 <td align="left">W18_vs_W15</td>
 <td align="right">4157</td>
-<td align="right">431</td>
+<td align="right">341</td>
 <td align="right">512</td>
-<td align="right">415</td>
+<td align="right">384</td>
 <td align="right">31</td>
-<td align="right">72.7</td>
+<td align="right">67.8</td>
 <td align="right">52.4</td>
-<td align="right">27.7</td>
+<td align="right">26.4</td>
 <td align="right">68.9</td>
 </tr>
 <tr class="even">
 <td align="left">S15_vs_S12</td>
 <td align="right">10076</td>
-<td align="right">348</td>
+<td align="right">300</td>
 <td align="right">606</td>
-<td align="right">406</td>
+<td align="right">377</td>
 <td align="right">29</td>
-<td align="right">58.7</td>
+<td align="right">59.6</td>
 <td align="right">62.0</td>
-<td align="right">27.1</td>
+<td align="right">25.9</td>
 <td align="right">64.4</td>
 </tr>
 <tr class="odd">
 <td align="left">S18_vs_S12</td>
 <td align="right">2353</td>
-<td align="right">139</td>
+<td align="right">131</td>
 <td align="right">67</td>
-<td align="right">55</td>
+<td align="right">53</td>
 <td align="right">2</td>
-<td align="right">23.4</td>
+<td align="right">26.0</td>
 <td align="right">6.9</td>
-<td align="right">3.7</td>
+<td align="right">3.6</td>
 <td align="right">4.4</td>
 </tr>
 <tr class="even">
@@ -4413,45 +4565,45 @@ sets</caption>
 <td align="right">668</td>
 <td align="right">23</td>
 <td align="right">250</td>
-<td align="right">14</td>
+<td align="right">6</td>
 <td align="right">8</td>
-<td align="right">3.9</td>
+<td align="right">4.6</td>
 <td align="right">25.6</td>
-<td align="right">0.9</td>
+<td align="right">0.4</td>
 <td align="right">17.8</td>
 </tr>
 <tr class="odd">
 <td align="left">H15_vs_H12</td>
 <td align="right">6035</td>
-<td align="right">354</td>
+<td align="right">286</td>
 <td align="right">518</td>
-<td align="right">160</td>
+<td align="right">141</td>
 <td align="right">19</td>
-<td align="right">59.7</td>
+<td align="right">56.9</td>
 <td align="right">53.0</td>
-<td align="right">10.7</td>
+<td align="right">9.7</td>
 <td align="right">42.2</td>
 </tr>
 <tr class="even">
 <td align="left">H18_vs_H12</td>
 <td align="right">9588</td>
-<td align="right">490</td>
+<td align="right">400</td>
 <td align="right">793</td>
-<td align="right">320</td>
+<td align="right">286</td>
 <td align="right">34</td>
-<td align="right">82.6</td>
+<td align="right">79.5</td>
 <td align="right">81.2</td>
-<td align="right">21.4</td>
+<td align="right">19.7</td>
 <td align="right">75.6</td>
 </tr>
 <tr class="odd">
 <td align="left">H18_vs_H15</td>
 <td align="right">346</td>
-<td align="right">35</td>
+<td align="right">26</td>
 <td align="right">21</td>
-<td align="right">5</td>
+<td align="right">4</td>
 <td align="right">1</td>
-<td align="right">5.9</td>
+<td align="right">5.2</td>
 <td align="right">2.1</td>
 <td align="right">0.3</td>
 <td align="right">2.2</td>
@@ -4619,7 +4771,7 @@ sets</caption>
 <td align="right">220</td>
 <td align="right">0</td>
 <td align="right">10</td>
-<td align="right">18</td>
+<td align="right">17</td>
 <td align="right">1</td>
 <td align="right">0.0</td>
 <td align="right">1.0</td>
@@ -4631,9 +4783,9 @@ sets</caption>
 <td align="right">249</td>
 <td align="right">2</td>
 <td align="right">20</td>
-<td align="right">42</td>
+<td align="right">41</td>
 <td align="right">1</td>
-<td align="right">0.3</td>
+<td align="right">0.4</td>
 <td align="right">2.0</td>
 <td align="right">2.8</td>
 <td align="right">2.2</td>
@@ -4655,11 +4807,11 @@ sets</caption>
 <td align="right">197</td>
 <td align="right">0</td>
 <td align="right">3</td>
-<td align="right">3</td>
+<td align="right">1</td>
 <td align="right">2</td>
 <td align="right">0.0</td>
 <td align="right">0.3</td>
-<td align="right">0.2</td>
+<td align="right">0.1</td>
 <td align="right">4.4</td>
 </tr>
 <tr class="even">
@@ -4667,21 +4819,21 @@ sets</caption>
 <td align="right">306</td>
 <td align="right">0</td>
 <td align="right">5</td>
-<td align="right">3</td>
+<td align="right">2</td>
 <td align="right">1</td>
 <td align="right">0.0</td>
 <td align="right">0.5</td>
-<td align="right">0.2</td>
+<td align="right">0.1</td>
 <td align="right">2.2</td>
 </tr>
 <tr class="odd">
 <td align="left">H_vs_W_18</td>
 <td align="right">242</td>
-<td align="right">3</td>
+<td align="right">0</td>
 <td align="right">17</td>
 <td align="right">6</td>
 <td align="right">0</td>
-<td align="right">0.5</td>
+<td align="right">0.0</td>
 <td align="right">1.7</td>
 <td align="right">0.4</td>
 <td align="right">0.0</td>
@@ -4689,25 +4841,25 @@ sets</caption>
 <tr class="even">
 <td align="left">S_vs_W_18</td>
 <td align="right">4669</td>
-<td align="right">277</td>
+<td align="right">187</td>
 <td align="right">854</td>
-<td align="right">719</td>
+<td align="right">677</td>
 <td align="right">42</td>
-<td align="right">46.7</td>
+<td align="right">37.2</td>
 <td align="right">87.4</td>
-<td align="right">48.0</td>
+<td align="right">46.6</td>
 <td align="right">93.3</td>
 </tr>
 <tr class="odd">
 <td align="left">S_vs_H_18</td>
 <td align="right">1817</td>
-<td align="right">114</td>
+<td align="right">52</td>
 <td align="right">636</td>
-<td align="right">193</td>
+<td align="right">156</td>
 <td align="right">37</td>
-<td align="right">19.2</td>
+<td align="right">10.3</td>
 <td align="right">65.1</td>
-<td align="right">12.9</td>
+<td align="right">10.7</td>
 <td align="right">82.2</td>
 </tr>
 </tbody>
@@ -4717,9 +4869,778 @@ associated with population divergence involving Southern fish at 18°C.
 Forty-two of 45 candidates were detected in the Southern versus Western
 contrast and 37 of 45 were detected in the Southern versus Hybrid
 contrast, whereas none were detected in the Western versus Hybrid
-comparison. These results suggest that hybrids may preferentially
-inherit Western-like expression patterns for genes associated with local
-thermal adaptation.</p>
+comparison. Hybrid expression of these candidates therefore resembled
+that of Western fish. Because Tier 2b genes were defined by
+origin-specific responses that are concentrated in the two Southern 18°C
+individuals, and because West-like inheritance is overestimated when
+only two Southern individuals are available (see Tier 3 report), this
+should not be interpreted as preferential inheritance of Western
+expression.</p>
+<pre class="r"><code>tier1_in_all_three &lt;- 100 * length(intersect(All_three, tier1_genes)) / length(tier1_genes)
+tier1_in_all_three</code></pre>
+<pre><code>## [1] 62.42545</code></pre>
+<p>62.4% of Tier 1 genes (identified with the additive model) were also
+temperature-responsive in all three origins in the pairwise
+interaction-model contrasts.</p>
+</div>
+<div id="master-summary-of-trinity-genes-and-collapsed-genome-loci" class="section level3">
+<h3>Master summary of Trinity genes and collapsed genome loci</h3>
+<pre class="r"><code># Combined origin-divergence repertoires across temperatures
+SW_all &lt;- Reduce(union, list(SW12, SW15, SW18))
+HW_all &lt;- Reduce(union, list(HW12, HW15, HW18))
+SH_all &lt;- Reduce(union, list(SH12, SH15, SH18))
+
+# (All_three, the temperature-responsive repertoire shared by all origins,
+# is defined in the overall temperature-responsive repertoire chunk above)
+
+master_summary &lt;- purrr::imap_dfr(
+
+  list(
+
+    # Background
+    DESeq2_background = rownames(dds_interaction),
+
+    # Temperature-response repertoires
+    West_all = West_all,
+    South_all = South_all,
+    Hybrid_all = Hybrid_all,
+    All_three = All_three,
+
+    # Temperature contrasts
+    W15_vs_W12 = W15,
+    W18_vs_W12 = W18,
+    W18_vs_W15 = W1815,
+
+    S15_vs_S12 = S15,
+    S18_vs_S12 = S18,
+    S18_vs_S15 = S1815,
+
+    H15_vs_H12 = H15,
+    H18_vs_H12 = H18,
+    H18_vs_H15 = H1815,
+
+    # Origin-divergence repertoires across all temperatures
+    S_vs_W_all = SW_all,
+    H_vs_W_all = HW_all,
+    S_vs_H_all = SH_all,
+
+    # Origin contrasts by temperature
+    S_vs_W_12 = SW12,
+    S_vs_W_15 = SW15,
+    S_vs_W_18 = SW18,
+
+    H_vs_W_12 = HW12,
+    H_vs_W_15 = HW15,
+    H_vs_W_18 = HW18,
+
+    S_vs_H_12 = SH12,
+    S_vs_H_15 = SH15,
+    S_vs_H_18 = SH18,
+
+    # Candidate gene sets
+    Tier1 = tier1_genes,
+    Tier2 = tier2_genes,
+    Tier2b = tier2b_genes,
+    Interaction = interaction_genes,
+
+    Tier3_parent_like_S = tier3_parent_like_S_genes,
+    Tier3_parent_like_W = tier3_parent_like_W_genes,
+    Tier3_misexpressed = tier3_mis_genes
+
+  ),
+
+  ~{
+
+    summarise_genome_mapping(
+      gene_set = .x,
+      annotations = annotations,
+      set_name = .y
+    )$collapse_summary %&gt;%
+
+      dplyr::select(
+        set,
+        trinity_genes,
+        mapped_genes,
+        unique_loci_all,
+        unique_loci_40,
+        unique_loci_70
+      ) %&gt;%
+
+      dplyr::rename(
+        loci_all = unique_loci_all,
+        loci_cov_40 = unique_loci_40,
+        loci_cov_70 = unique_loci_70
+      )
+
+  }
+
+)
+
+###############################################################################
+# Output
+###############################################################################
+
+knitr::kable(
+  master_summary,
+  caption = &quot;Summary of Trinity genes and collapsed genome loci across all DE contrasts and candidate gene sets.&quot;
+)</code></pre>
+<table>
+<caption>Summary of Trinity genes and collapsed genome loci across all
+DE contrasts and candidate gene sets.</caption>
+<colgroup>
+<col width="25%" />
+<col width="17%" />
+<col width="16%" />
+<col width="11%" />
+<col width="15%" />
+<col width="15%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">set</th>
+<th align="right">trinity_genes</th>
+<th align="right">mapped_genes</th>
+<th align="right">loci_all</th>
+<th align="right">loci_cov_40</th>
+<th align="right">loci_cov_70</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">DESeq2_background</td>
+<td align="right">168455</td>
+<td align="right">132267</td>
+<td align="right">21798</td>
+<td align="right">20286</td>
+<td align="right">18796</td>
+</tr>
+<tr class="even">
+<td align="left">West_all</td>
+<td align="right">17824</td>
+<td align="right">15157</td>
+<td align="right">11642</td>
+<td align="right">10762</td>
+<td align="right">9534</td>
+</tr>
+<tr class="odd">
+<td align="left">South_all</td>
+<td align="right">10728</td>
+<td align="right">9386</td>
+<td align="right">8143</td>
+<td align="right">7524</td>
+<td align="right">6592</td>
+</tr>
+<tr class="even">
+<td align="left">Hybrid_all</td>
+<td align="right">11386</td>
+<td align="right">9840</td>
+<td align="right">8057</td>
+<td align="right">7451</td>
+<td align="right">6606</td>
+</tr>
+<tr class="odd">
+<td align="left">All_three</td>
+<td align="right">5479</td>
+<td align="right">4921</td>
+<td align="right">4588</td>
+<td align="right">4266</td>
+<td align="right">3729</td>
+</tr>
+<tr class="even">
+<td align="left">W15_vs_W12</td>
+<td align="right">10287</td>
+<td align="right">8789</td>
+<td align="right">7700</td>
+<td align="right">7099</td>
+<td align="right">6270</td>
+</tr>
+<tr class="odd">
+<td align="left">W18_vs_W12</td>
+<td align="right">13208</td>
+<td align="right">11350</td>
+<td align="right">9113</td>
+<td align="right">8421</td>
+<td align="right">7440</td>
+</tr>
+<tr class="even">
+<td align="left">W18_vs_W15</td>
+<td align="right">4157</td>
+<td align="right">3624</td>
+<td align="right">3274</td>
+<td align="right">3046</td>
+<td align="right">2722</td>
+</tr>
+<tr class="odd">
+<td align="left">S15_vs_S12</td>
+<td align="right">10076</td>
+<td align="right">8826</td>
+<td align="right">7736</td>
+<td align="right">7145</td>
+<td align="right">6250</td>
+</tr>
+<tr class="even">
+<td align="left">S18_vs_S12</td>
+<td align="right">2353</td>
+<td align="right">2070</td>
+<td align="right">1970</td>
+<td align="right">1762</td>
+<td align="right">1525</td>
+</tr>
+<tr class="odd">
+<td align="left">S18_vs_S15</td>
+<td align="right">668</td>
+<td align="right">633</td>
+<td align="right">625</td>
+<td align="right">603</td>
+<td align="right">530</td>
+</tr>
+<tr class="even">
+<td align="left">H15_vs_H12</td>
+<td align="right">6035</td>
+<td align="right">5317</td>
+<td align="right">4776</td>
+<td align="right">4418</td>
+<td align="right">3894</td>
+</tr>
+<tr class="odd">
+<td align="left">H18_vs_H12</td>
+<td align="right">9588</td>
+<td align="right">8355</td>
+<td align="right">7042</td>
+<td align="right">6511</td>
+<td align="right">5772</td>
+</tr>
+<tr class="even">
+<td align="left">H18_vs_H15</td>
+<td align="right">346</td>
+<td align="right">271</td>
+<td align="right">255</td>
+<td align="right">240</td>
+<td align="right">224</td>
+</tr>
+<tr class="odd">
+<td align="left">S_vs_W_all</td>
+<td align="right">4996</td>
+<td align="right">4370</td>
+<td align="right">4025</td>
+<td align="right">3765</td>
+<td align="right">3308</td>
+</tr>
+<tr class="even">
+<td align="left">H_vs_W_all</td>
+<td align="right">503</td>
+<td align="right">372</td>
+<td align="right">341</td>
+<td align="right">330</td>
+<td align="right">316</td>
+</tr>
+<tr class="odd">
+<td align="left">S_vs_H_all</td>
+<td align="right">2355</td>
+<td align="right">2093</td>
+<td align="right">1989</td>
+<td align="right">1873</td>
+<td align="right">1656</td>
+</tr>
+<tr class="even">
+<td align="left">S_vs_W_12</td>
+<td align="right">220</td>
+<td align="right">155</td>
+<td align="right">148</td>
+<td align="right">138</td>
+<td align="right">134</td>
+</tr>
+<tr class="odd">
+<td align="left">S_vs_W_15</td>
+<td align="right">197</td>
+<td align="right">132</td>
+<td align="right">131</td>
+<td align="right">127</td>
+<td align="right">121</td>
+</tr>
+<tr class="even">
+<td align="left">S_vs_W_18</td>
+<td align="right">4669</td>
+<td align="right">4139</td>
+<td align="right">3849</td>
+<td align="right">3596</td>
+<td align="right">3143</td>
+</tr>
+<tr class="odd">
+<td align="left">H_vs_W_12</td>
+<td align="right">143</td>
+<td align="right">112</td>
+<td align="right">110</td>
+<td align="right">102</td>
+<td align="right">99</td>
+</tr>
+<tr class="even">
+<td align="left">H_vs_W_15</td>
+<td align="right">179</td>
+<td align="right">117</td>
+<td align="right">111</td>
+<td align="right">110</td>
+<td align="right">107</td>
+</tr>
+<tr class="odd">
+<td align="left">H_vs_W_18</td>
+<td align="right">242</td>
+<td align="right">184</td>
+<td align="right">175</td>
+<td align="right">170</td>
+<td align="right">162</td>
+</tr>
+<tr class="even">
+<td align="left">S_vs_H_12</td>
+<td align="right">249</td>
+<td align="right">232</td>
+<td align="right">228</td>
+<td align="right">209</td>
+<td align="right">183</td>
+</tr>
+<tr class="odd">
+<td align="left">S_vs_H_15</td>
+<td align="right">306</td>
+<td align="right">221</td>
+<td align="right">205</td>
+<td align="right">201</td>
+<td align="right">190</td>
+</tr>
+<tr class="even">
+<td align="left">S_vs_H_18</td>
+<td align="right">1817</td>
+<td align="right">1652</td>
+<td align="right">1596</td>
+<td align="right">1503</td>
+<td align="right">1318</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier1</td>
+<td align="right">503</td>
+<td align="right">463</td>
+<td align="right">451</td>
+<td align="right">422</td>
+<td align="right">365</td>
+</tr>
+<tr class="even">
+<td align="left">Tier2</td>
+<td align="right">1453</td>
+<td align="right">1231</td>
+<td align="right">1191</td>
+<td align="right">1110</td>
+<td align="right">990</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier2b</td>
+<td align="right">45</td>
+<td align="right">36</td>
+<td align="right">36</td>
+<td align="right">31</td>
+<td align="right">23</td>
+</tr>
+<tr class="even">
+<td align="left">Interaction</td>
+<td align="right">977</td>
+<td align="right">904</td>
+<td align="right">894</td>
+<td align="right">840</td>
+<td align="right">743</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier3_parent_like_S</td>
+<td align="right">936</td>
+<td align="right">857</td>
+<td align="right">842</td>
+<td align="right">795</td>
+<td align="right">724</td>
+</tr>
+<tr class="even">
+<td align="left">Tier3_parent_like_W</td>
+<td align="right">3067</td>
+<td align="right">2846</td>
+<td align="right">2713</td>
+<td align="right">2568</td>
+<td align="right">2335</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier3_misexpressed</td>
+<td align="right">727</td>
+<td align="right">670</td>
+<td align="right">649</td>
+<td align="right">613</td>
+<td align="right">559</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>write_csv(
+  master_summary,
+  &quot;results/annotation/DE_genes_collapsed_summary.csv&quot;
+)</code></pre>
+<p>Summary of Trinity genes and collapsed genome loci across all DE
+contrasts and candidate gene sets.</p>
+<p><code>mapped_genes</code> represents the number of Trinity genes in
+each set with a best-matching annotated genome locus.</p>
+<p><code>loci_all</code> represents the number of unique annotated
+genome loci associated with the Trinity genes in each set after
+collapsing multiple Trinity transcripts mapping to the same genome
+gene.</p>
+<p><code>loci_cov_40</code> represents the number of unique genome loci
+associated with Trinity transcripts for which the best-matching
+annotated genome mRNA feature covers at least 40% of the Trinity
+transcript length.</p>
+<p><code>loci_cov_70</code> represents the number of unique genome loci
+associated with Trinity transcripts for which the best-matching
+annotated genome mRNA feature covers at least 70% of the Trinity
+transcript length.</p>
+<p>Coverage is calculated as:</p>
+<p>coverage (%) = overlap between annotated genome mRNA and Trinity
+transcript / Trinity transcript length × 100</p>
+<p>For each Trinity transcript, only the best-matching annotated genome
+mRNA feature (highest coverage) is retained prior to collapsing
+transcripts to unique genome loci.</p>
+</div>
+<div id="sensitivity-of-the-south-vs-west-contrast-at-18c-to-l1158" class="section level3">
+<h3>Sensitivity of the South vs West contrast at 18°C to L1158</h3>
+<p>One of the two Southern 18°C individuals (L1158) has a 12°C-like
+expression profile (see expression trajectories report). To identify
+South-West differences at 18°C that do not depend on this individual,
+the interaction model was refitted without L1158, and genes
+differentially expressed between Southern and Western fish at 18°C both
+with and without L1158 were retained as a robust core set.</p>
+<pre class="r"><code># Refit the interaction model without L1158
+keep_samples &lt;- colnames(dds_interaction) != &quot;1158&quot;
+
+dds_no1158 &lt;- DESeqDataSetFromMatrix(
+  countData = abundance_matrix[, keep_samples],
+  colData   = sample_info[keep_samples, ],
+  design    = ~ length + origin * temperature
+)
+dds_no1158 &lt;- dds_no1158[rowSums(counts(dds_no1158)) &gt;= 10, ]
+dds_no1158 &lt;- DESeq(dds_no1158)
+
+res_S_vs_W_18_no1158 &lt;- results(
+  dds_no1158,
+  contrast = list(c(&quot;origin_S_vs_W&quot;, &quot;originS.temperature18&quot;))
+)
+
+SW18_no1158 &lt;- get_sig_genes(res_S_vs_W_18_no1158)
+
+# Robust core: DE at 18 °C with and without L1158
+SW18_robust &lt;- intersect(SW18, SW18_no1158)
+
+# Southern 18 vs 15 °C without L1158 (L1126 only), for comparison
+res_S18_vs_S15_no1158 &lt;- results(
+  dds_no1158,
+  contrast = list(
+    c(&quot;temperature_18_vs_12&quot;, &quot;originS.temperature18&quot;),
+    c(&quot;temperature_15_vs_12&quot;, &quot;originS.temperature15&quot;)
+  )
+)
+S1815_no1158 &lt;- get_sig_genes(res_S18_vs_S15_no1158)
+
+knitr::kable(
+  data.frame(
+    Set = c(
+      &quot;S vs W 18°C, all individuals&quot;,
+      &quot;S vs W 18°C, without L1158&quot;,
+      &quot;S vs W 18°C, robust core (both)&quot;,
+      &quot;S 18 vs 15°C, all individuals&quot;,
+      &quot;S 18 vs 15°C, without L1158&quot;
+    ),
+    Genes = c(
+      length(SW18), length(SW18_no1158), length(SW18_robust),
+      length(S1815), length(S1815_no1158)
+    )
+  ),
+  caption = &quot;Sensitivity of Southern 18°C contrasts to the exclusion of L1158&quot;
+)</code></pre>
+<table>
+<caption>Sensitivity of Southern 18°C contrasts to the exclusion of
+L1158</caption>
+<thead>
+<tr class="header">
+<th align="left">Set</th>
+<th align="right">Genes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">S vs W 18°C, all individuals</td>
+<td align="right">4669</td>
+</tr>
+<tr class="even">
+<td align="left">S vs W 18°C, without L1158</td>
+<td align="right">712</td>
+</tr>
+<tr class="odd">
+<td align="left">S vs W 18°C, robust core (both)</td>
+<td align="right">404</td>
+</tr>
+<tr class="even">
+<td align="left">S 18 vs 15°C, all individuals</td>
+<td align="right">668</td>
+</tr>
+<tr class="odd">
+<td align="left">S 18 vs 15°C, without L1158</td>
+<td align="right">29</td>
+</tr>
+</tbody>
+</table>
+<p>404 of the 4669 genes differentially expressed between Southern and
+Western fish at 18°C (8.7%) were also detected when L1158 was excluded.
+Without L1158, 29 genes differed between the Southern 18°C individual
+(L1126) and the Southern 15°C fish, compared with 668 when both Southern
+18°C individuals were included, consistent with the reversal toward the
+12°C state being driven by L1158. Because the analysis without L1158
+relies on a single Southern 18°C individual, its statistical power is
+lower, and the number of genes detected without L1158 is a conservative
+estimate. Even so, more genes differed between Southern and Western fish
+at 18°C without L1158 (712 genes, one Southern individual) than at 12°C
+(220 genes, five Southern individuals) or 15°C (197 genes, two Southern
+individuals), indicating that South-West divergence increases at 18°C
+independently of L1158, although its magnitude is much smaller than
+suggested by the analysis including L1158.</p>
+</div>
+<div id="save-de-gene-sets-for-functional-enrichment" class="section level3">
+<h3>Save DE gene sets for functional enrichment</h3>
+<pre class="r"><code>###############################################################################
+# Save DE gene sets for functional enrichment
+###############################################################################
+
+dir.create(
+  &quot;results/functional_enrichment/de_gene_sets&quot;,
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+
+###############################################################################
+# Temperature contrasts
+###############################################################################
+
+write_tsv(
+  tibble(gene_id = W15),
+  &quot;results/functional_enrichment/de_gene_sets/W15_vs_W12.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = W18),
+  &quot;results/functional_enrichment/de_gene_sets/W18_vs_W12.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = W1815),
+  &quot;results/functional_enrichment/de_gene_sets/W18_vs_W15.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = S15),
+  &quot;results/functional_enrichment/de_gene_sets/S15_vs_S12.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = S18),
+  &quot;results/functional_enrichment/de_gene_sets/S18_vs_S12.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = S1815),
+  &quot;results/functional_enrichment/de_gene_sets/S18_vs_S15.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = H15),
+  &quot;results/functional_enrichment/de_gene_sets/H15_vs_H12.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = H18),
+  &quot;results/functional_enrichment/de_gene_sets/H18_vs_H12.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = H1815),
+  &quot;results/functional_enrichment/de_gene_sets/H18_vs_H15.tsv&quot;,
+  col_names = FALSE
+)
+
+###############################################################################
+# Origin contrasts
+###############################################################################
+
+write_tsv(
+  tibble(gene_id = SW12),
+  &quot;results/functional_enrichment/de_gene_sets/S_vs_W_12.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = SW15),
+  &quot;results/functional_enrichment/de_gene_sets/S_vs_W_15.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = SW18),
+  &quot;results/functional_enrichment/de_gene_sets/S_vs_W_18.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = HW12),
+  &quot;results/functional_enrichment/de_gene_sets/H_vs_W_12.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = HW15),
+  &quot;results/functional_enrichment/de_gene_sets/H_vs_W_15.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = HW18),
+  &quot;results/functional_enrichment/de_gene_sets/H_vs_W_18.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = SH12),
+  &quot;results/functional_enrichment/de_gene_sets/S_vs_H_12.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = SH15),
+  &quot;results/functional_enrichment/de_gene_sets/S_vs_H_15.tsv&quot;,
+  col_names = FALSE
+)
+
+write_tsv(
+  tibble(gene_id = SH18),
+  &quot;results/functional_enrichment/de_gene_sets/S_vs_H_18.tsv&quot;,
+  col_names = FALSE
+)
+
+###############################################################################
+# Additional gene sets for functional enrichment
+###############################################################################
+
+extra_sets &lt;- list(
+  # Background: all genes tested in the interaction model
+  background_genes            = rownames(dds_interaction),
+
+  # Shared temperature response
+  core_shared_response        = All_three,
+  shared_15_vs_12             = Reduce(intersect, list(W15, S15, H15)),
+
+  # West vs South, first warming step (relative to the other parental population)
+  West_only_15_vs_12          = setdiff(W15, S15),
+  South_only_15_vs_12         = setdiff(S15, W15),
+
+  # West vs South, second warming step
+  West_only_18_vs_15          = setdiff(W1815, S1815),
+
+  # South vs West at 18 °C, robust to L1158
+  S_vs_W_18_robust            = SW18_robust,
+  S_vs_W_18_no1158            = SW18_no1158
+)
+
+for (nm in names(extra_sets)) {
+  write_tsv(
+    tibble(gene_id = extra_sets[[nm]]),
+    paste0(&quot;results/functional_enrichment/de_gene_sets/&quot;, nm, &quot;.tsv&quot;),
+    col_names = FALSE
+  )
+}
+
+knitr::kable(
+  tibble(Gene_Set = names(extra_sets), Genes = lengths(extra_sets)),
+  caption = &quot;Additional gene sets exported for functional enrichment&quot;
+)</code></pre>
+<table>
+<caption>Additional gene sets exported for functional
+enrichment</caption>
+<thead>
+<tr class="header">
+<th align="left">Gene_Set</th>
+<th align="right">Genes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">background_genes</td>
+<td align="right">168455</td>
+</tr>
+<tr class="even">
+<td align="left">core_shared_response</td>
+<td align="right">5479</td>
+</tr>
+<tr class="odd">
+<td align="left">shared_15_vs_12</td>
+<td align="right">3384</td>
+</tr>
+<tr class="even">
+<td align="left">West_only_15_vs_12</td>
+<td align="right">3952</td>
+</tr>
+<tr class="odd">
+<td align="left">South_only_15_vs_12</td>
+<td align="right">3741</td>
+</tr>
+<tr class="even">
+<td align="left">West_only_18_vs_15</td>
+<td align="right">4108</td>
+</tr>
+<tr class="odd">
+<td align="left">S_vs_W_18_robust</td>
+<td align="right">404</td>
+</tr>
+<tr class="even">
+<td align="left">S_vs_W_18_no1158</td>
+<td align="right">712</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="consistency-checks" class="section level3">
+<h3>Consistency checks</h3>
+<pre class="r"><code># By definition, Tier 1 excludes interaction genes and Tier 2b is a subset of
+# the interaction genes, so both overlaps below should be zero
+data.frame(
+  Check = c(&quot;Tier 1 ∩ interaction genes&quot;, &quot;Tier 1 ∩ Tier 2b&quot;),
+  Genes = c(
+    length(intersect(tier1_genes, interaction_genes)),
+    length(intersect(tier1_genes, tier2b_genes))
+  )
+) %&gt;%
+  knitr::kable(caption = &quot;Overlaps expected to be zero by definition&quot;)</code></pre>
+<table>
+<caption>Overlaps expected to be zero by definition</caption>
+<thead>
+<tr class="header">
+<th align="left">Check</th>
+<th align="right">Genes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Tier 1 ∩ interaction genes</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 1 ∩ Tier 2b</td>
+<td align="right">0</td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
 <div id="summary" class="section level2">
@@ -4728,13 +5649,16 @@ thermal adaptation.</p>
 strategies among origins. Western fish exhibited extensive and
 persistent differential expression across warming contrasts, whereas
 Southern fish showed a large set of genes that were differentially
-expressed between 12°C and 15°C but were largely not retained at 18°C,
-suggesting a largely transient response centered on 15°C. Hybrid fish
-instead exhibited substantial retention of temperature-responsive genes
-at 18°C, resembling the persistent response observed in Western fish,
-but with substantially fewer genes differentially expressed during the
-12°C to 15°C transition than either parental population and
-comparatively few additional changes between 15°C and 18°C.</p>
+expressed between 12°C and 15°C but were largely not retained at 18°C.
+This apparent transient response is, however, strongly influenced by one
+of the two Southern 18°C individuals (L1158), whose expression profile
+resembled that of 12°C fish, and should not be interpreted as a
+population-level pattern. Hybrid fish instead exhibited substantial
+retention of temperature-responsive genes at 18°C, resembling the
+persistent response observed in Western fish, but with substantially
+fewer genes differentially expressed during the 12°C to 15°C transition
+than either parental population and comparatively few additional changes
+between 15°C and 18°C.</p>
 <p>Despite pronounced origin-specific responses, a core set of 5,479
 genes was temperature-responsive in all three origins, indicating a
 conserved thermal response across origins. Western fish nevertheless
@@ -4744,67 +5668,98 @@ temperature-responsive genes relative to either Southern or Hybrid
 fish.</p>
 <p>Population divergence was strongly temperature dependent. Relatively
 few genes differed among origins at 12°C and 15°C, whereas divergence
-increased dramatically at 18°C.The strongest divergence occurred between
-Southern and Western fish, followed by Southern and Hybrid fish, while
-Western and Hybrid fish remained comparatively similar across all
+increased dramatically at 18°C. The strongest divergence occurred
+between Southern and Western fish, followed by Southern and Hybrid fish,
+while Western and Hybrid fish remained comparatively similar across all
 temperatures. The extensive overlap between the Southern versus Western
 and Southern versus Hybrid contrasts at 18°C further indicates that many
 of the genes differentiating hybrids from Southern fish are the same
 genes that differentiate the two parental populations. These results
-indicate that population divergence is driven primarily by the emergence
-of a distinct Southern transcriptional profile at elevated temperature,
-whereas Western and Hybrid fish remain comparatively similar.</p>
+indicate that population divergence at elevated temperature is
+concentrated in contrasts involving Southern fish, whereas Western and
+Hybrid fish remain comparatively similar. Its magnitude is inflated by
+the 12°C-like profile of one Southern 18°C individual (L1158), but the
+expression trajectory analyses indicate that South-West divergence also
+increases at 18°C when only the other Southern individual is
+considered.</p>
 <p>Consistent with this pattern, local thermal adaptation candidates
 were concentrated almost exclusively in contrasts involving Southern
 fish at 18°C. Forty-two of 45 candidates were detected in the Southern
 versus Western contrast and 37 of 45 were detected in the Southern
 versus Hybrid contrast, whereas none were detected in the Western versus
-Hybrid comparison. These results suggest that hybrids may preferentially
-inherit Western-like expression patterns for genes associated with local
-thermal adaptation.</p>
+Hybrid comparison. Hybrid expression of these candidates therefore
+resembled that of Western fish. Because Tier 2b genes were defined by
+origin-specific responses that are concentrated in the two Southern 18°C
+individuals, and because West-like inheritance is overestimated when
+only two Southern individuals are available (see Tier 3 report), this
+should not be interpreted as preferential inheritance of Western
+expression.</p>
 </div>
 <div id="session-info" class="section level2">
 <h2>Session Info</h2>
 <pre class="r"><code>sessionInfo()</code></pre>
 <pre><code>## R version 4.5.3 (2026-03-11 ucrt)
 ## Platform: x86_64-w64-mingw32/x64
-## Running under: Windows 11 x64 (build 26100)
+## Running under: Windows 11 x64 (build 26200)
 ## 
 ## Matrix products: default
 ##   LAPACK version 3.12.1
 ## 
 ## locale:
-## [1] LC_COLLATE=English_United States.utf8  LC_CTYPE=English_United States.utf8    LC_MONETARY=English_United States.utf8
-## [4] LC_NUMERIC=C                           LC_TIME=English_United States.utf8    
+## [1] LC_COLLATE=English_United States.utf8 
+## [2] LC_CTYPE=English_United States.utf8   
+## [3] LC_MONETARY=English_United States.utf8
+## [4] LC_NUMERIC=C                          
+## [5] LC_TIME=English_United States.utf8    
 ## 
 ## time zone: Europe/Oslo
 ## tzcode source: internal
 ## 
 ## attached base packages:
-## [1] grid      stats4    stats     graphics  grDevices utils     datasets  methods   base     
+## [1] grid      stats4    stats     graphics  grDevices utils     datasets 
+## [8] methods   base     
 ## 
 ## other attached packages:
-##  [1] knitr_1.51                  here_1.0.2                  VennDiagram_1.8.2           futile.logger_1.4.9        
-##  [5] readxl_1.4.5                ashr_2.2-63                 apeglm_1.32.0               DESeq2_1.50.2              
-##  [9] SummarizedExperiment_1.40.0 Biobase_2.70.0              MatrixGenerics_1.22.0       matrixStats_1.5.0          
-## [13] GenomicRanges_1.62.1        Seqinfo_1.0.0               IRanges_2.44.0              S4Vectors_0.48.1           
-## [17] BiocGenerics_0.56.0         generics_0.1.4              lubridate_1.9.5             forcats_1.0.1              
-## [21] stringr_1.6.0               dplyr_1.2.1                 purrr_1.2.2                 readr_2.2.0                
-## [25] tidyr_1.3.2                 tibble_3.3.1                ggplot2_4.0.2               tidyverse_2.0.0            
+##  [1] knitr_1.51                  here_1.0.2                 
+##  [3] VennDiagram_1.8.2           futile.logger_1.4.9        
+##  [5] readxl_1.4.5                ashr_2.2-63                
+##  [7] apeglm_1.32.0               DESeq2_1.50.2              
+##  [9] SummarizedExperiment_1.40.0 Biobase_2.70.0             
+## [11] MatrixGenerics_1.22.0       matrixStats_1.5.0          
+## [13] GenomicRanges_1.62.1        Seqinfo_1.0.0              
+## [15] IRanges_2.44.0              S4Vectors_0.48.1           
+## [17] BiocGenerics_0.56.0         generics_0.1.4             
+## [19] lubridate_1.9.5             forcats_1.0.1              
+## [21] stringr_1.6.0               dplyr_1.2.1                
+## [23] purrr_1.2.2                 readr_2.2.0                
+## [25] tidyr_1.3.2                 tibble_3.3.1               
+## [27] ggplot2_4.0.2               tidyverse_2.0.0            
 ## 
 ## loaded via a namespace (and not attached):
-##  [1] tidyselect_1.2.1     farver_2.1.2         S7_0.2.1             fastmap_1.2.0        digest_0.6.39        timechange_0.4.0    
-##  [7] lifecycle_1.0.5      invgamma_1.2         magrittr_2.0.5       compiler_4.5.3       rlang_1.2.0          sass_0.4.10         
-## [13] tools_4.5.3          yaml_2.3.12          lambda.r_1.2.4       S4Arrays_1.10.1      htmlwidgets_1.6.4    DelayedArray_0.36.1 
-## [19] plyr_1.8.9           RColorBrewer_1.1-3   abind_1.4-8          BiocParallel_1.44.0  withr_3.0.2          numDeriv_2016.8-1.1 
-## [25] scales_1.4.0         MASS_7.3-65          bbmle_1.0.25.1       cli_3.6.6            mvtnorm_1.3-6        rmarkdown_2.31      
-## [31] otel_0.2.0           rstudioapi_0.18.0    tzdb_0.5.0           bdsmatrix_1.3-7      cachem_1.1.0         parallel_4.5.3      
-## [37] formatR_1.14         cellranger_1.1.0     XVector_0.50.0       vctrs_0.7.3          Matrix_1.7-5         jsonlite_2.0.0      
-## [43] hms_1.1.4            mixsqp_0.3-54        irlba_2.3.7          locfit_1.5-9.12      jquerylib_0.1.4      glue_1.8.0          
-## [49] emdbook_1.3.14       codetools_0.2-20     DT_0.34.0            stringi_1.8.7        gtable_0.3.6         pillar_1.11.1       
-## [55] htmltools_0.5.9      truncnorm_1.0-9      R6_2.6.1             rprojroot_2.1.1      evaluate_1.0.5       lattice_0.22-9      
-## [61] futile.options_1.0.1 SQUAREM_2026.1       bslib_0.10.0         Rcpp_1.1.1           coda_0.19-4.1        SparseArray_1.10.10 
-## [67] xfun_0.57            pkgconfig_2.0.3</code></pre>
+##  [1] tidyselect_1.2.1     farver_2.1.2         S7_0.2.1            
+##  [4] fastmap_1.2.0        digest_0.6.39        timechange_0.4.0    
+##  [7] lifecycle_1.0.5      invgamma_1.2         magrittr_2.0.5      
+## [10] compiler_4.5.3       rlang_1.2.0          sass_0.4.10         
+## [13] tools_4.5.3          yaml_2.3.12          lambda.r_1.2.4      
+## [16] S4Arrays_1.10.1      bit_4.6.0            DelayedArray_0.36.1 
+## [19] plyr_1.8.9           RColorBrewer_1.1-3   abind_1.4-8         
+## [22] BiocParallel_1.44.0  withr_3.0.2          numDeriv_2016.8-1.1 
+## [25] scales_1.4.0         MASS_7.3-65          bbmle_1.0.25.1      
+## [28] cli_3.6.6            mvtnorm_1.3-6        crayon_1.5.3        
+## [31] rmarkdown_2.31       otel_0.2.0           rstudioapi_0.18.0   
+## [34] tzdb_0.5.0           bdsmatrix_1.3-7      cachem_1.1.0        
+## [37] parallel_4.5.3       formatR_1.14         cellranger_1.1.0    
+## [40] XVector_0.50.0       vctrs_0.7.3          Matrix_1.7-5        
+## [43] jsonlite_2.0.0       hms_1.1.4            bit64_4.6.0-1       
+## [46] mixsqp_0.3-54        irlba_2.3.7          locfit_1.5-9.12     
+## [49] jquerylib_0.1.4      glue_1.8.0           emdbook_1.3.14      
+## [52] codetools_0.2-20     stringi_1.8.7        gtable_0.3.6        
+## [55] pillar_1.11.1        htmltools_0.5.9      truncnorm_1.0-9     
+## [58] R6_2.6.1             rprojroot_2.1.1      vroom_1.7.1         
+## [61] evaluate_1.0.5       lattice_0.22-9       futile.options_1.0.1
+## [64] SQUAREM_2026.1       bslib_0.10.0         Rcpp_1.1.1          
+## [67] coda_0.19-4.1        SparseArray_1.10.10  xfun_0.57           
+## [70] pkgconfig_2.0.3</code></pre>
 </div>
 </div>
 
@@ -4843,6 +5798,11 @@ $(document).ready(function () {
 </script>
 
 <!-- code folding -->
+<script>
+$(document).ready(function () {
+  window.initializeCodeFolding("hide" === "show");
+});
+</script>
 
 <script>
 $(document).ready(function ()  {

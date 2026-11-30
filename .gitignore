@@ -1,4 +1,5 @@
 # Ignore raw data and results folders in chapter directories
+# (note: chapter1_rnaseq/.here must be committed so that here::here() finds the project root)
 chapter1_rnaseq/data/
 chapter1_rnaseq/resources/
 chapter1_rnaseq/results/
@@ -6,7 +7,18 @@ chapter1_rnaseq/jobs/
 chapter2_wgs/data/
 chapter2_wgs/results/
 chapter2_wgs/jobs/
-chapter2_wg/resources/
+chapter2_wgs/resources/
+chapter3_wgs/data/
+chapter3_wgs/results/
+chapter3_wgs/jobs/
+chapter3_wgs/resources/
+
+# Personal rendering helpers (reports can be rendered directly from the .Rmd files)
+chapter1_rnaseq/scripts/**/knit_*.R
+chapter1_rnaseq/scripts/knit_all_overnight_log.txt
+
+# Scripts for manuscript-only figures
+chapter1_rnaseq/scripts/manuscript_extra_images/
 
 # Ignore FastQC report fron /docs
 docs/chapter1_rnaseq/qc_reports/fastqc_raw/
@@ -29,7 +41,6 @@ chapter1_rnaseq/resources/*
 
 # User-specific files
 .Ruserdata
-chapter1_rnaseq/.here
 
 # Example code in package build process
 *-Ex.R

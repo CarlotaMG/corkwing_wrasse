@@ -1,11 +1,12 @@
 ---
-title: "Sample Clustering: PCA"
+title: "Sample Clustering (PCA) and Morphometric Associations"
 author: "Carlota Myhre de Gouveia"
-date: "2026-10-04"
+date: "`r format(Sys.Date(), '%Y-%m-%d')`"
 output:
   html_document:
     toc: true
     toc_float: true
+    code_folding: hide
 ---
 
 ```{r setup, include=FALSE}
@@ -16,7 +17,7 @@ knitr::opts_knit$set(
 
 ## Introduction
 
-We applied Principal Component Analysis (PCA) to transcriptomic profiles of *Symphodus melops* (corkwing wrasse) populations from Norway to explore major sources of variation among samples. In addition to population origin (South, West, Hybrid) and temperature treatment (12°C, 15°C, 18°C), we tested correlations between PCA axes and morphometric traits (length, weight, condition factor) to evaluate whether developmental stage or body condition contributed to transcriptomic variation.
+We applied Principal Component Analysis (PCA) to transcriptomic profiles of *Symphodus melops* (corkwing wrasse) populations from Norway to explore major sources of variation among samples. In addition to population origin (South, West, Hybrid) and temperature treatment (12°C, 15°C, 18°C), we tested correlations between PCA axes and morphometric traits (length, weight, condition factor) to evaluate whether developmental stage or body condition contributed to transcriptomic variation. Body condition was quantified with Fulton's condition factor (K = 100 × weight / length³, with weight in g and length in cm), which describes how heavy an individual is relative to its length. K is widely used in fish biology as a proxy for nutritional state and energy reserves (e.g. lipid and glycogen stores), with higher values indicating a plumper, better-conditioned individual, independently of overall body size. Because K assumes isometric growth (weight proportional to length³), it should be interpreted with some caution in small juveniles, where growth is often allometric and small weighing errors have a large influence on K (e.g. the smallest individual, L1040: 10.6 mm, 0.032 g, K = 2.69).
 
 ## Setup and Libraries
 ```{r packages, results='hide'}
@@ -26,7 +27,7 @@ suppressPackageStartupMessages({
   library(DESeq2)
   library(ggrepel)
   library(readxl)
-	library(patchwork)
+  library(patchwork)
 })
 
 ```
@@ -59,11 +60,14 @@ sample_info <- read_excel("data/sample_conditions_rnaseq.xlsx") %>%
                                   "S12","S15","S18")),
     length = `Total length (mm)`,
     weight = `Weight (g)`,
-    condition_factor = 100 * (weight / (length/10)^3)  # convert mm→cm
+    condition_factor = 100 * (weight / (length/10)^3)  # Fulton's K; length mm→cm
   ) %>%
   select(sample, origin, temperature, condition,
          length, weight, condition_factor) %>%
   arrange(match(sample, colnames(abundance_matrix)))
+
+# Safety check: metadata rows must match count matrix columns exactly
+stopifnot(identical(sample_info$sample, colnames(abundance_matrix)))
 
 # Show preview of the abundance matrix
 knitr::kable(abundance_matrix[1:10, 1:10],
@@ -79,14 +83,14 @@ knitr::kable(sample_info, caption = "Sample metadata with morphometrics")
 # Ensure non-negative integer count
 abundance_matrix <- round(pmax(abundance_matrix, 0))  
 
-# Keep transcripts with total count ≥ 10 across all samples
+# Keep genes with total count ≥ 10 across all samples
 keep_genes <- rowSums(abundance_matrix) >= 10
 abundance_matrix <- abundance_matrix[keep_genes, ]
 
 dds <- DESeqDataSetFromMatrix(
   countData = abundance_matrix,
   colData = sample_info,
-  design = ~ origin + temperature
+  design = ~ origin + temperature  # not used by the VST (blind = TRUE)
 )
 ```
 
@@ -98,7 +102,7 @@ vsd <- vst(dds, blind = TRUE)
 
 ## PCA using prcomp
 ```{r run_PCA}
-# Perform PCA on transposed VST matrix (samples as rows, transcripts as columns)
+# Perform PCA on transposed VST matrix (samples as rows, genes as columns)
 pca <- prcomp(t(assay(vsd)))
 
 # Convert PCA results to data frame
@@ -142,7 +146,7 @@ origin_colors <- c(
 
 temperature_colors <- c(
   "12" = "#4C78A8",  # muted blue
-  "15" = "#B279A2",  # muted purple
+  "15" = "#e6ab02",  # muted yellow
   "18" = "#E45756"   # muted red
 )
 
@@ -349,7 +353,7 @@ corData <- sample_info %>%
   left_join(pc_scores, by = c("sample" = "Sample"))
 
 # Preview merged data
-knitr::kable(head(corData), caption = "PCA scores with morphometric variables")
+knitr::kable(head(select(corData, sample:condition_factor, PC1:PC3)), caption = "PCA scores with morphometric variables")
 ```
 
 
@@ -377,7 +381,7 @@ cor_table <- data.frame(
 knitr::kable(cor_table, digits = 3,
              caption = "Spearman correlations between PC1 and morphometric traits")
 ```
-Spearman correlation tests confirmed that PC1 was significantly associated with both length (ρ = 0.42, p = 0.007) and weight (ρ = 0.50, p = 0.001), but not with condition factor (ρ ≈ 0, p = 0.78). 
+Spearman correlation tests confirmed that PC1 was significantly associated with both length (ρ = 0.42, P = 0.007) and weight (ρ = 0.50, P = 0.001), but not with condition factor (ρ ≈ 0, P = 0.78). These unadjusted correlations are partly confounded with temperature, because PC1 primarily separated temperature treatments and fish reared at warmer temperatures tended to be shorter; associations adjusted for temperature and origin are tested below. 
 
 ### Spearman Correlation Analysis: PC2 vs Morphometrics
 ```{r Spearman_tests_PC2}
@@ -403,95 +407,128 @@ cor_table_PC2 <- data.frame(
 knitr::kable(cor_table_PC2, digits = 3,
              caption = "Spearman correlations between PC2 and morphometric traits")
 ```
-Spearman correlation tests showed that PC2 was not significantly associated with length (ρ = –0.11, p = 0.51), weight (ρ = –0.18, p = 0.28), or condition factor (ρ = –0.08, p = 0.64).
+Spearman correlation tests showed that PC2 was not significantly associated with length (ρ = –0.11, P = 0.51), weight (ρ = –0.18, P = 0.28), or condition factor (ρ = –0.08, P = 0.64).
 
-### Scatterplots of PC1 vs Morphometric Traits
+### Correlation Between Length and Weight
+```{r cor_length_weight}
+cor.test(
+  sample_info$length,
+  sample_info$weight,
+  method = "spearman"
+)
+```
 
-```{r plot_PC1_vs_morphometrics, fig.width=18, fig.height=6}
+Length and weight were strongly correlated (Spearman's ρ = 0.90, P < 0.001). Length was therefore retained as the single proxy for body size and developmental stage, as it provides a more stable measure of growth stage, whereas weight can fluctuate with short-term physiological factors.
 
-# Plotting function
-plot_pc_trait <- function(data, pc, trait, rho, pval){
+### PC1 associations with morphometric traits, adjusted for temperature and origin
 
-  ggplot(
-    data,
-    aes_string(
-      x = pc,
-      y = trait,
-      color = "temperature",
-      shape = "origin"
+Because PC1 primarily separated temperature treatments, and individuals reared at warmer temperatures tended to be slightly shorter, simple correlations between PC1 and morphometric traits could partly reflect temperature. Each trait was therefore tested in a linear model including temperature and origin (PC1 ~ temperature + origin + trait), and visualized using partial residual plots, which show the relationship between PC1 and each trait after removing the effects of temperature and origin.
+
+```{r PC1_trait_models, fig.width=18, fig.height=6}
+# Fit PC1 ~ temperature + origin + trait and build a partial residual plot
+plot_partial_residuals <- function(data, trait, trait_label) {
+
+  fit <- lm(
+    as.formula(paste("PC1 ~ temperature + origin +", trait)),
+    data = data
+  )
+
+  coef_tab <- summary(fit)$coefficients
+  estimate <- coef_tab[trait, "Estimate"]
+  p_value  <- coef_tab[trait, "Pr(>|t|)"]
+
+  # Partial residuals: model residuals + trait effect (trait centred on its mean)
+  plot_df <- data %>%
+    mutate(
+      trait_value = .data[[trait]],
+      partial_PC1 = resid(fit) + estimate * (trait_value - mean(trait_value))
+    )
+
+  p <- ggplot(
+    plot_df,
+    aes(
+      x = trait_value,
+      y = partial_PC1,
+      colour = temperature,
+      shape = origin
     )
   ) +
     geom_point(size = 3) +
-    geom_smooth(
-      method = "lm",
-      se = FALSE,
-      color = "black",
-      aes(group = 1)
+    geom_abline(
+      intercept = -estimate * mean(plot_df$trait_value),
+      slope = estimate,
+      colour = "black"
     ) +
     scale_color_manual(values = temperature_colors) +
-    theme_minimal(base_size = 14) +
     labs(
-      x = paste0(pc, " score"),
-      y = trait,
+      x = trait_label,
+      y = "PC1 (adjusted for temperature and origin)",
       subtitle = paste0(
-        "Spearman rho = ",
-        round(rho, 2),
-        ", p = ",
-        signif(pval, 3)
+        "Estimate = ", signif(estimate, 3),
+        ", P = ", signif(p_value, 3)
       )
+    ) +
+    theme_minimal(base_size = 14)
+
+  list(
+    plot = p,
+    stats = data.frame(
+      Trait = trait_label,
+      Estimate = estimate,
+      SE = coef_tab[trait, "Std. Error"],
+      P = p_value
     )
+  )
 }
 
-# PC1 vs length
-p_length <- plot_pc_trait(
-  corData,
-  "PC1",
-  "length",
-  cor_results$PC1_vs_Length$estimate,
-  cor_results$PC1_vs_Length$p.value
+# Run for each morphometric trait
+partial_length <- plot_partial_residuals(corData, "length", "Length (mm)")
+partial_weight <- plot_partial_residuals(corData, "weight", "Weight (g)")
+partial_cf     <- plot_partial_residuals(corData, "condition_factor", "Condition factor (K)")
+
+# Model results table
+trait_models <- bind_rows(
+  partial_length$stats,
+  partial_weight$stats,
+  partial_cf$stats
 )
 
-# PC1 vs weight
-p_weight <- plot_pc_trait(
-  corData,
-  "PC1",
-  "weight",
-  cor_results$PC1_vs_Weight$estimate,
-  cor_results$PC1_vs_Weight$p.value
+knitr::kable(
+  trait_models,
+  digits = 3,
+  caption = "Association between PC1 and morphometric traits, adjusted for temperature and origin"
 )
 
-# PC1 vs condition factor
-p_cf <- plot_pc_trait(
-  corData,
-  "PC1",
-  "condition_factor",
-  cor_results$PC1_vs_CF$estimate,
-  cor_results$PC1_vs_CF$p.value
-)
-
-library(patchwork)
-
+# Combined figure
 supp_fig <- (
-  p_length +
-    theme(legend.position = "none")
+  partial_length$plot + theme(legend.position = "none")
 ) | (
-  p_weight +
-    theme(legend.position = "none")
+  partial_weight$plot + theme(legend.position = "none")
 ) | (
-  p_cf +
-    theme(legend.position = "right")
+  partial_cf$plot + theme(legend.position = "right")
 )
 
 supp_fig
-
 ```
-Scatterplots of PC1 against condition factor, length, and weight were overlaid with regression lines to visualize potential associations. The regression line for condition factor was flat, indicating that relative body condition (K) was not associated with the transcriptomic variation captured by PC1. In contrast, PC1 showed positive relationships with both length and weight, consistent with the significant Spearman correlations and suggesting that body size contributes to the observed variation. Together, these results suggest that developmental stage, as reflected by differences in body size, is more closely associated with the variation captured by PC1 than variation in nutritional status or energy reserves. Because length and weight are highly collinear, we included length as a covariate in downstream differential expression models to account for developmental stage effects. Length was chosen over weight because it provides a more stable and biologically interpretable measure of growth stage, whereas weight can fluctuate with short‑term physiological factors.
+
+After accounting for temperature and origin, PC1 remained significantly associated with length (estimate = `r round(trait_models$Estimate[1], 2)` PC1 units per mm, P = `r signif(trait_models$P[1], 2)`) and with weight (P = `r signif(trait_models$P[2], 2)`), but not with condition factor (P = `r signif(trait_models$P[3], 2)`). One Southern individual reared at 18°C (L1158), which clustered with the 12°C samples in the sample clustering analyses, showed a large positive residual in all three panels. The association with length remained, and was strengthened, when this individual was excluded (see sensitivity analysis below).
+
+```{r PC1_length_sensitivity}
+# Sensitivity analysis: length model excluding L1158
+pc1_model_no1158 <- lm(
+  PC1 ~ temperature + origin + length,
+  data = subset(corData, sample != "1158")
+)
+summary(pc1_model_no1158)
+```
+
+Excluding L1158, length remained significantly associated with PC1 (estimate = `r round(coef(summary(pc1_model_no1158))["length", "Estimate"], 2)` PC1 units per mm, P `r ifelse(coef(summary(pc1_model_no1158))["length", "Pr(>|t|)"] < 0.001, "< 0.001", paste("=", signif(coef(summary(pc1_model_no1158))["length", "Pr(>|t|)"], 2)))`), indicating that the association between body size and PC1 was not driven by this individual. Together, these results indicate that body size contributes to transcriptomic variation independently of temperature treatment, whereas body condition (energy reserves relative to size, as indexed by K) does not.
 
 ## Summary 
 
 PCA identified temperature as the dominant source of transcriptomic variation. The first two principal components explained 17.3% and 7.0% of the variance, respectively. Samples exposed to 12°C formed a distinct cluster, whereas the 15°C and 18°C treatments occupied more similar regions of multivariate expression space and showed partial overlap. Population origin contributed a weaker component of variation. In the PC1-PC2 projection, Hybrid samples clustered within the range of variation observed for West individuals, whereas South samples tended to occupy a more distinct region of the ordination space. Despite this pattern, substantial overlap remained among all origin groups.
 
-PC1 was significantly associated with both length and weight, suggesting that variation related to body size contributes to transcriptomic variation among samples. In contrast, condition factor showed no association with the principal components. Because length and weight were highly correlated, length was retained as the preferred proxy for developmental stage and used as a covariate in downstream differential expression analyses.
+PC1 was positively associated with length and weight, and both associations remained significant after accounting for temperature and origin (length P = 0.017; weight P = 0.002). The length association was not driven by the outlying Southern 18°C individual L1158, as it was stronger when this individual was excluded (P < 0.001). In contrast, Fulton's condition factor, a proxy for energy reserves relative to body size, was not associated with PC1 or PC2, suggesting that differences in nutritional state did not structure transcriptomic variation. Because length and weight were strongly correlated (ρ = 0.90), length was retained as the proxy for body size and developmental stage.
 
 Together, these results indicate that temperature is the primary factor structuring transcriptomic profiles in *Symphodus melops*. Population origin contributed weaker transcriptomic structure, while variation in body size was associated with PC1, supporting the inclusion of length as a covariate in downstream differential expression analyses.
 

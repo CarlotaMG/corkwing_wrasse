@@ -1,11 +1,12 @@
 ---
 title: "Comparison and Integration of Annotation Sources"
 author: "Carlota Myhre de Gouveia"
-date: "2026-04-24"
+date: "`r format(Sys.Date(), '%Y-%m-%d')`"
 output:
   html_document:
     toc: true
     toc_float: true
+    code_folding: hide
     toc_depth: 3
 ---
 
@@ -30,6 +31,7 @@ suppressPackageStartupMessages({
   library(knitr)
   library(DT)
 	library(here)
+	library(dplyr)
 })
 ```
 
@@ -44,6 +46,7 @@ summarise <- dplyr::summarise
 group_by  <- dplyr::group_by
 left_join <- dplyr::left_join
 arrange   <- dplyr::arrange
+count 		<- dplyr::count
 ```
 
 
@@ -452,21 +455,21 @@ kable(
 # Function to check BLAST hit quality across multiple hits in a string
 check_blast_hit <- function(hit_string, min_identity = 30, max_evalue = 1e-5) {
   if (is.na(hit_string)) return(FALSE)
-  
+
   # Split into individual hits (semicolon-delimited)
   hits <- unlist(strsplit(hit_string, ";"))
-  
+
   for (h in hits) {
     perc_identity <- stringr::str_extract(h, "\\d+\\.?\\d*%ID")
     evalue <- stringr::str_extract(h, "E:[^\\^]+")
-    
+
     perc_identity <- as.numeric(stringr::str_remove(perc_identity, "%ID"))
     evalue <- as.numeric(stringr::str_remove(evalue, "E:"))
-    
+
     good_identity <- !is.na(perc_identity) && perc_identity >= min_identity
     good_evalue   <- !is.na(evalue) && evalue <= max_evalue
     not_hypo      <- !grepl("hypothetical|uncharacterized", h, ignore.case = TRUE)
-    
+
     if (good_identity && good_evalue && not_hypo) {
       return(TRUE)
     }
@@ -476,76 +479,155 @@ check_blast_hit <- function(hit_string, min_identity = 30, max_evalue = 1e-5) {
 
 # Main classification function
 classify_annotations <- function(integrated_table) {
-  
+
   coverage_threshold_strong <- 70
   coverage_threshold_moderate <- 40
-  
+
   integrated_table %>%
     dplyr::mutate(
+
+      # Fix: treat missing coverage as zero for Free Trinity genes
+      genome_cov = dplyr::coalesce(genome_coverage, 0),
+
       # Transcriptome strong evidence
-      has_eggnog = if_any(c("egg_ortholog","egg_desc","egg_COG","egg_KO","egg_KEGGmap","egg_GO"),
-                          ~ !is.na(.) & . != ""),
+      has_eggnog = if_any(
+        c("egg_ortholog","egg_desc","egg_COG","egg_KO","egg_KEGGmap","egg_GO"),
+        ~ !is.na(.) & . != ""
+      ),
+
       has_ips_go = !is.na(ips_GO) & ips_GO != "",
       has_trinotate_go = !is.na(trinotate_GO) & trinotate_GO != "",
+
       blastx_strong = sapply(trinotate_BLASTX, check_blast_hit),
       blastp_strong = sapply(trinotate_BLASTP, check_blast_hit),
       has_blast = blastx_strong | blastp_strong,
-      
-      n_transcriptome_strong = (has_eggnog + has_ips_go + has_trinotate_go + has_blast),
-      
+
+      n_transcriptome_strong =
+        has_eggnog + has_ips_go + has_trinotate_go + has_blast,
+
       # Genome evidence
       has_genome_go      = !is.na(genome_GO) & genome_GO != "",
       has_genome_uniprot = !is.na(genome_UniProt) & genome_UniProt != "",
       has_genome_dbxref  = !is.na(genome_Dbxref) & genome_Dbxref != "",
-      
-      genome_strong      = (has_genome_go | has_genome_uniprot) & genome_coverage >= coverage_threshold_strong,
-      genome_conditional = (has_genome_go | has_genome_uniprot) & genome_coverage >= coverage_threshold_moderate & genome_coverage < coverage_threshold_strong,
-      genome_weak        = (has_genome_go | has_genome_uniprot) & genome_coverage < coverage_threshold_moderate,
-      
+
+      genome_strong =
+        (has_genome_go | has_genome_uniprot) &
+        genome_cov >= coverage_threshold_strong,
+
+      genome_conditional =
+        (has_genome_go | has_genome_uniprot) &
+        genome_cov >= coverage_threshold_moderate &
+        genome_cov < coverage_threshold_strong,
+
+      genome_weak =
+        (has_genome_go | has_genome_uniprot) &
+        genome_cov < coverage_threshold_moderate,
+
       # Weak evidence (coalesced to avoid NA)
       has_signalp = trinotate_SignalP == "YES",
       has_tmhmm   = trinotate_TMHMM == "YES",
-      has_pfam_ipr = if_any(c("egg_PFAM","ips_IPR","ips_PFAM","trinotate_PFAM"), ~ !is.na(.) & . != ""),
-      
+
+      has_pfam_ipr = if_any(
+        c("egg_PFAM","ips_IPR","ips_PFAM","trinotate_PFAM"),
+        ~ !is.na(.) & . != ""
+      ),
+
       weak_sources = dplyr::coalesce(
-        (has_signalp | has_tmhmm | has_pfam_ipr | has_genome_dbxref | genome_weak),
+        (has_signalp | has_tmhmm | has_pfam_ipr |
+           has_genome_dbxref | genome_weak),
         FALSE
       ),
-      
+
       # Total strong sources depending on coverage
       strong_sources = dplyr::case_when(
-        genome_coverage >= coverage_threshold_strong ~ n_transcriptome_strong + genome_strong,
-        genome_coverage >= coverage_threshold_moderate & genome_coverage < coverage_threshold_strong ~ n_transcriptome_strong + genome_conditional,
-        genome_coverage < coverage_threshold_moderate ~ n_transcriptome_strong,
-        genome_coverage == 0 ~ n_transcriptome_strong
+        genome_cov >= coverage_threshold_strong ~
+          n_transcriptome_strong + genome_strong,
+
+        genome_cov >= coverage_threshold_moderate &
+          genome_cov < coverage_threshold_strong ~
+          n_transcriptome_strong + genome_conditional,
+
+        genome_cov < coverage_threshold_moderate ~
+          n_transcriptome_strong,
+
+        genome_cov == 0 ~
+          n_transcriptome_strong
       ),
-      
+
       # Classification based on full case matrix
       annotation_class = dplyr::case_when(
+
         # High coverage
-        genome_coverage >= coverage_threshold_strong & strong_sources >= 2 ~ "Well-annotated",
-        genome_coverage >= coverage_threshold_strong & strong_sources == 1 ~ "Partially annotated",
-        genome_coverage >= coverage_threshold_strong & strong_sources == 0 & weak_sources ~ "Weakly annotated",
-        genome_coverage >= coverage_threshold_strong & strong_sources == 0 & !weak_sources ~ "Mapped only",
-        
+        genome_cov >= coverage_threshold_strong &
+          strong_sources >= 2 ~ "Well-annotated",
+
+        genome_cov >= coverage_threshold_strong &
+          strong_sources == 1 ~ "Partially annotated",
+
+        genome_cov >= coverage_threshold_strong &
+          strong_sources == 0 &
+          weak_sources ~ "Weakly annotated",
+
+        genome_cov >= coverage_threshold_strong &
+          strong_sources == 0 &
+          !weak_sources ~ "Mapped only",
+
         # Moderate coverage
-        genome_coverage >= coverage_threshold_moderate & genome_coverage < coverage_threshold_strong & n_transcriptome_strong >= 2 ~ "Well-annotated",
-        genome_coverage >= coverage_threshold_moderate & genome_coverage < coverage_threshold_strong & (n_transcriptome_strong == 1 | genome_conditional) ~ "Partially annotated",
-        genome_coverage >= coverage_threshold_moderate & genome_coverage < coverage_threshold_strong & n_transcriptome_strong == 0 & !genome_conditional & weak_sources ~ "Weakly annotated",
-        genome_coverage >= coverage_threshold_moderate & genome_coverage < coverage_threshold_strong & n_transcriptome_strong == 0 & !genome_conditional & !weak_sources ~ "Mapped only",
-        
+        genome_cov >= coverage_threshold_moderate &
+          genome_cov < coverage_threshold_strong &
+          n_transcriptome_strong >= 2 ~ "Well-annotated",
+
+        genome_cov >= coverage_threshold_moderate &
+          genome_cov < coverage_threshold_strong &
+          (n_transcriptome_strong == 1 | genome_conditional) ~
+          "Partially annotated",
+
+        genome_cov >= coverage_threshold_moderate &
+          genome_cov < coverage_threshold_strong &
+          n_transcriptome_strong == 0 &
+          !genome_conditional &
+          weak_sources ~ "Weakly annotated",
+
+        genome_cov >= coverage_threshold_moderate &
+          genome_cov < coverage_threshold_strong &
+          n_transcriptome_strong == 0 &
+          !genome_conditional &
+          !weak_sources ~ "Mapped only",
+
         # Low coverage
-        genome_coverage > 0 & genome_coverage < coverage_threshold_moderate & n_transcriptome_strong >= 2 ~ "Well-annotated",
-        genome_coverage > 0 & genome_coverage < coverage_threshold_moderate & n_transcriptome_strong == 1 ~ "Partially annotated",
-        genome_coverage > 0 & genome_coverage < coverage_threshold_moderate & n_transcriptome_strong == 0 & weak_sources ~ "Weakly annotated",
-        genome_coverage > 0 & genome_coverage < coverage_threshold_moderate & n_transcriptome_strong == 0 & !weak_sources ~ "Mapped only",
-        
-        # No coverage
-        genome_coverage == 0 & n_transcriptome_strong >= 2 ~ "Well-annotated",
-        genome_coverage == 0 & n_transcriptome_strong == 1 ~ "Partially annotated",
-        genome_coverage == 0 & n_transcriptome_strong == 0 & weak_sources ~ "Weakly annotated",
-        genome_coverage == 0 & n_transcriptome_strong == 0 & !weak_sources ~ "Unannotated",
-        
+        genome_cov > 0 &
+          genome_cov < coverage_threshold_moderate &
+          n_transcriptome_strong >= 2 ~ "Well-annotated",
+
+        genome_cov > 0 &
+          genome_cov < coverage_threshold_moderate &
+          n_transcriptome_strong == 1 ~ "Partially annotated",
+
+        genome_cov > 0 &
+          genome_cov < coverage_threshold_moderate &
+          n_transcriptome_strong == 0 &
+          weak_sources ~ "Weakly annotated",
+
+        genome_cov > 0 &
+          genome_cov < coverage_threshold_moderate &
+          n_transcriptome_strong == 0 &
+          !weak_sources ~ "Mapped only",
+
+        # No coverage (Free Trinity genes)
+        genome_cov == 0 &
+          n_transcriptome_strong >= 2 ~ "Well-annotated",
+
+        genome_cov == 0 &
+          n_transcriptome_strong == 1 ~ "Partially annotated",
+
+        genome_cov == 0 &
+          n_transcriptome_strong == 0 &
+          weak_sources ~ "Weakly annotated",
+
+        genome_cov == 0 &
+          n_transcriptome_strong == 0 &
+          !weak_sources ~ "Unannotated",
+
         # Catch-all safety net
         TRUE ~ "Unannotated"
       )
@@ -770,7 +852,7 @@ genome_flags <- integrated_table %>%
   )
 
 # Transcript-level flags
-overlap_data <- integrated_table %>%
+overlap_data_upset <- integrated_table %>%
   mutate(
     has_eggnog = if_any(starts_with("egg"), ~ !is.na(.) & . != ""),
     has_ips = if_any(starts_with("ips"), ~ !is.na(.) & . != ""),
@@ -781,35 +863,51 @@ overlap_data <- integrated_table %>%
   select(gene_id, genome_gene_id, has_eggnog, has_ips, has_trinotate)
 
 # Join genome flag back to transcript table
-overlap_data <- overlap_data %>%
+overlap_data_upset <- overlap_data_upset %>%
   left_join(genome_flags, by = "genome_gene_id") %>%
   mutate(has_genome = replace_na(has_genome, FALSE))
 ```
 
 ### Transcriptome Gene Annotation Source Intersections
 ```{r transcript_level_upset}
-overlap_matrix_transcript <- overlap_data %>%
+overlap_matrix_transcript <- overlap_data_upset %>%
   mutate(across(-gene_id, ~ as.integer(.))) %>%
   as.data.frame()
 
 rownames(overlap_matrix_transcript) <- overlap_matrix_transcript$gene_id
 overlap_matrix_transcript <- overlap_matrix_transcript[,-1]
 
-upset(overlap_matrix_transcript,
-      sets = c("has_eggnog","has_ips","has_trinotate","has_genome"),
-      mainbar.y.label = "Transcriptome-level intersections",
-      sets.x.label = "Transcriptome genes")
+upset(
+  overlap_matrix_transcript,
+  sets = c("has_eggnog","has_ips","has_trinotate","has_genome"),
+  mainbar.y.label = "Trinity genes",
+  sets.x.label = "Trinity genes"
+)
+
 ```
+```{r}
+transcript_intersections <- overlap_data_upset %>%
+  	count(
+    has_eggnog,
+    has_ips,
+    has_trinotate,
+    has_genome,
+    name = "count"
+  ) %>%
+  arrange(desc(count))
 
-
-
+kable(
+  transcript_intersections,
+  caption = "Transcriptome-level annotation source intersections underlying the UpSet plot"
+)
+```
 
 The overlap analysis reveals several distinct categories of transcriptome genes. The largest group, comprising over 140,000 genes, are mapped by genome annotation with functional evidence (GO or UniProt) but not recovered by EggNOG, InterProScan, or Trinotate.  The second largest group, around 73,000 genes, remain completely unannotated. Such a fraction is typical in de novo transcriptome assemblies and may represent non‑coding RNAs, assembly artifacts, or genuinely novel genes absent from current databases.
 At the other end of the spectrum, approximately 25,000 genes are supported by all annotation sources. This intersection defines the most robust evidence set and provides the highest confidence for downstream biological interpretation. A further 373 genes are annotated by the functional pipelines but lack genome support, underscoring the complementary role of homology and domain searches in recovering genes missed by structural annotation. Smaller subsets, ranging from a few hundred to several thousand, reflect unique contributions of individual pipelines, such as Trinotate‑only annotations or EggNOG/InterProScan overlaps.
 
 ### Genome Locus Annotation Source Intersections
 ```{r genome_level_upset}
-overlap_data_genome <- overlap_data %>%
+overlap_data_genome <- overlap_data_upset %>%
   filter(!is.na(genome_gene_id)) %>%
   group_by(genome_gene_id) %>%
   summarise(
@@ -825,18 +923,37 @@ overlap_matrix_genome <- overlap_data_genome %>%
   as.data.frame()
 
 rownames(overlap_matrix_genome) <- overlap_matrix_genome$genome_gene_id
-overlap_matrix_genome <- overlap_matrix_genome[,-1]
+overlap_matrix_genome <- overlap_matrix_genome[, -1]
 
-upset(overlap_matrix_genome,
-      sets = c("has_eggnog","has_ips","has_trinotate","has_genome"),
-      mainbar.y.label = "Genome-level intersections",
-      sets.x.label = "Unique genome loci")
+upset(
+  overlap_matrix_genome,
+  sets = c("has_eggnog","has_ips","has_trinotate","has_genome"),
+  mainbar.y.label = "Genome loci",
+  sets.x.label = "Genome loci"
+)
+
+```
+```{r}
+genome_intersections <- overlap_data_genome %>%
+  count(
+    has_eggnog,
+    has_ips,
+    has_trinotate,
+    has_genome,
+    name = "count"
+  ) %>%
+  arrange(desc(count))
+
+kable(
+  genome_intersections,
+  caption = "Genome locus-level annotation source intersections underlying the UpSet plot"
+)
 ```
 
 ### Summary counts
 ```{r summary_counts}
 # Transcript-level totals
-source_counts_transcript <- overlap_data %>%
+source_counts_transcript <- overlap_data_upset %>%
   summarise(
     eggnog_total    = sum(has_eggnog),
     ips_total       = sum(has_ips),
@@ -848,15 +965,20 @@ source_counts_genome <- genome_flags %>%
   summarise(genome_total = sum(has_genome))
 
 # Combined summary
-summary_counts <- bind_cols(source_counts_transcript, source_counts_genome)
+summary_counts <- bind_cols(
+  source_counts_transcript,
+  source_counts_genome
+)
+
 kable(
   summary_counts,
   caption = "Total number of annotated transcriptome genes per source"
 )
 ```
 
-TransDecoder predicted a total of 257,710 putative coding genes from the Trinity assembly. Of these, approximately 145,000 had high genome coverage (≥70%), and when collapsed to genome loci this subset corresponded to 17,414 unique genome‑annotated genes, representing the high‑confidence intersection between transcriptome assembly and genome annotation. Complementary annotation pipelines contributed tens of thousands of additional gene annotations — 34,918 from EggNOG, 36,946 from InterProScan, and 37,870 from Trinotate. Importantly, 23,150 predicted genes were annotated by all sources, forming a consensus set of robustly supported functional annotations. Still, 70,846 predicted genes remain without functional annotation, which is expected since many ORFs do not correspond to true protein‑coding genes or lack recognizable functional domains.
-In addition, 4,723 genes were consistently annotated by all transcriptome pipelines but lacked genome‑based annotation. This subset may represent novel or lineage‑specific genes, isoforms not captured in the current genome build, or transcripts from poorly resolved genomic regions. Their consistent annotation across multiple pipelines highlights them as a candidate set for further functional exploration, potentially expanding the known gene repertoire beyond current genome annotation.
+The genome-guided Trinity assembly contained 257,710 putative Trinity genes. Of these, approximately 182,826 exhibited high overlap (≥70%) with genome-annotated mRNA models, and when collapsed to genome loci this subset corresponded to 17,414 unique genome‑annotated genes, representing the high‑confidence intersection between transcriptome assembly and genome annotation. Complementary annotation pipelines contributed tens of thousands of additional gene annotations — 34,918 from EggNOG, 36,946 from InterProScan, and 37,870 from Trinotate. Importantly, 25209 genes were annotated by all sources, forming a consensus set of robustly supported functional annotations. Still, 60,305 genes remained unannotated across all annotation sources, which is expected in de novo transcriptome assemblies, where some predicted genes may represent fragmented assemblies, non-coding loci, assembly artefacts or genes for which no functional evidence is currently available.
+In addition, 4,723 genes were consistently annotated by all transcriptome pipelines but lacked genome‑based annotation. This subset may represent novel or lineage‑specific genes, genes not captured in the current genome annotation, or genes from poorly resolved genomic regions. Their consistent annotation across multiple pipelines highlights them as a candidate set for further functional exploration, potentially expanding the known gene repertoire beyond current genome annotation.
+
 
 ### Coverage‑stratified summary table
 ```{r}
@@ -911,7 +1033,7 @@ We stratified transcriptome genes, assembled with Trinity, according to the maxi
 
 ```{r}
 # Step 1: Define overlap flags (EggNOG, IPS, Trinotate at transcript-level)
-overlap_data <- integrated_table %>%
+overlap_data_coverage <- integrated_table %>%
   mutate(
     has_eggnog = if_any(starts_with("egg"), ~ !is.na(.) & . != ""),
     has_ips = if_any(starts_with("ips"), ~ !is.na(.) & . != ""),
@@ -925,13 +1047,13 @@ overlap_data <- integrated_table %>%
   select(gene_id, genome_gene_id, has_eggnog, has_ips, has_trinotate, has_genome)
 
 # Step 2: Collapsed genome totals (unique genome_gene_id)
-genome_total <- overlap_data %>%
+genome_total <- overlap_data_coverage %>%
   filter(has_genome) %>%
   distinct(genome_gene_id) %>%
   nrow()
 
 # Step 3: Totals for other sources (still transcript-level)
-source_counts <- overlap_data %>%
+source_counts <- overlap_data_coverage %>%
   summarise(
     eggnog_total    = sum(has_eggnog),
     ips_total       = sum(has_ips),
@@ -939,19 +1061,33 @@ source_counts <- overlap_data %>%
   )
 
 # Step 4: Explicit unannotated count
-unannotated <- overlap_data %>%
+unannotated <- overlap_data_coverage %>%
   filter(!has_eggnog & !has_ips & !has_trinotate & !has_genome) %>%
   nrow()
 
 # Step 5: Combine into tidy dataframe
 totals <- data.frame(
-  Source = c("EggNOG","IPS","Trinotate","Genome","Unannotated"),
+  Source = c("EggNOG","IPS","Trinotate","Genome","No annotation source"),
   Count  = c(source_counts$eggnog_total,
              source_counts$ips_total,
              source_counts$trinotate_total,
              genome_total,
              unannotated)
 )
+
+
+# Force plotting order
+totals$Source <- factor(
+  totals$Source,
+  levels = c(
+    "EggNOG",
+    "IPS",
+    "Trinotate",
+    "Genome",
+    "No annotation source"
+  )
+)
+
 
 print(totals)
 
@@ -964,6 +1100,7 @@ ggplot(totals, aes(x=Source, y=Count, fill=Source)) +
   theme_minimal(base_size = 14) +
   theme(legend.position="none")
 ```
+
 
 ## Tier annotations 
 
@@ -1138,15 +1275,15 @@ ggplot(all_tiers_summary, aes(x=tier, y=percent, fill=annotation_class)) +
 ```
 
 
-Annotation completeness declined from Tier1 to Tier2 to Tier2b. Tier1 genes were predominantly well‑annotated, reflecting their conserved nature and strong representation in reference databases. Tier2 included a larger and more diverse set, which reduced annotation rates. Although Tier2b only contains 32 genes, it showed the highest proportion of unannotated genes, consistent with the expectation that temperature‑responsive, locally adapted genes may be fast‑evolving and therefore less likely to be captured in current databases. 
+Annotation completeness declined from Tier1 to Tier2 to Tier2b. Tier1 genes were predominantly well‑annotated, reflecting their conserved nature and strong representation in reference databases. Tier2 included a larger and more diverse set, which reduced annotation rates. Although Tier2b only contains 45 genes, it showed the highest proportion of unannotated genes (17.8%) and the lowest proportion of well‑annotated genes (68.9%), consistent with the expectation that temperature‑responsive, locally adapted genes may be fast‑evolving and therefore less likely to be captured in current databases.
 
-In contrast, Tier3 sets (misexpressed and parental) were overwhelmingly well‑annotated (>85–90%), with only ~5% of genes lacking annotation. The similar annotation proportions across Tier3_mis, Tier3_parent_S, and Tier3_parent_W indicate that hybrid misexpression does not preferentially involve novel or unannotated transcripts, but rather affects conserved, well‑characterized genes that are also inherited from the parental populations.
+In contrast, Tier3 sets (misexpressed and parental) were predominantly well‑annotated (79.8–84.9%), with only 5.7–6.7% of genes lacking annotation. The similar annotation proportions across Tier3_mis, Tier3_parent_S, and Tier3_parent_W indicate that hybrid misexpression does not preferentially involve novel or unannotated transcripts, but rather affects conserved, well‑characterized genes that are also inherited from the parental populations. The slightly lower annotation completeness of South-like inheritance genes may reflect a greater contribution of lineage-specific functions that emerged following divergence from the ancestral West lineage, although this hypothesis would require further investigation.
 
 Intersections between tiers largely reflected the annotation properties of the parent sets. Overlaps between Tier1 and Tier3 categories were predominantly well‑annotated (>90%), as expected given that both sets represent conserved functions. In contrast, overlaps involving Tier2b showed more variability. The Tier2b∩Tier3_mis intersection yielded a single, well‑annotated gene: a CD81‑like tetraspanin.
 
-The Tier2b∩Tier3_parent_S intersection contained a single unannotated gene. Although its function remains unresolved, its retention after ORF quality filtering suggests coding potential. 
+The Tier2b∩Tier3_parent_S intersection contained three genes, including a single unannotated gene. Although its function remains unresolved, its retention after ORF quality filtering suggests coding potential.
 
-The larger size of the Tier2b∩Tier3_parent_W intersection compared to the single gene intersections of Tier2b∩Tier3_parent_S and Tier2b∩Tier3_mis indicates that most temperature‑linked adaptive gene expression in hybrids is inherited from the West population, confirming the stronger contribution of West expression to hybrid transcriptomes. 
+The larger size of the Tier2b∩Tier3_parent_W intersection compared to the smaller Tier2b∩Tier3_parent_S and Tier2b∩Tier3_mis intersections indicates that most temperature‑linked adaptive gene expression in hybrids is inherited from the West population, confirming the stronger contribution of West expression to hybrid transcriptomes.
 
 ------
 
@@ -1201,15 +1338,49 @@ tier2b_table %>%
 TRINITY_GG_416_c2774_g1 represents a Trinity‑assembled gene with strong homology to cyclin‑dependent kinase regulatory subunit 1 (CKS1). BLAST searches against UniProt identify multiple high‑confidence alignments to CKS1_MOUSE (P61025), each exceeding 90% sequence identity with highly significant E‑values, supporting functional conservation. Among its isoforms, TRINITY_GG_416_c2774_g1_i14 achieved a maximum alignment of ~65% coverage to the genome‑annotated mRNA FUNCG00000020675. This indicates that the genome gene/mRNA model is only partially reconstructed relative to the Trinity assembly. Importantly, the genome‑based annotation was informative: InterPro, Pfam, SMART, and ProSite domain assignments (e.g. IPR000789, PF01111, SM01084, PS00944/45) provided a GO term consistent with cyclin‑dependent protein kinase regulator activity (GO:0016538). In this case, the Trinity assembly provides a more complete sequence that reinforces and complements the functional assignment derived from the genome annotation. 
 CKS1 proteins are canonical regulators of cyclin‑dependent kinases, controlling cell cycle progression and transcriptional programs. While they are not classical “temperature response” genes like heat shock proteins, their regulatory role means they can indirectly influence how cells cope with stress. Temperature shifts often impose cellular stress that requires adjustments in proliferation, DNA repair, and transcriptional regulation. In this study, TRINITY_GG_416_c2774_g1 was differentially expressed between corkwing wrasse populations exposed to thermal treatments, suggesting that modulation of CDK activity may contribute to population‑specific responses and local adaptation to contrasting temperature regimes. A change in CKS1 expression could therefore reflect altered cell cycle control or stress adaptation pathways under different thermal environments.
 
+```{r save_upset_plots, include=FALSE}
+
+# Transcript-level UpSet
+png(
+  "results/annotation/upset_transcriptome_level.png",
+  width = 2400,
+  height = 1800,
+  res = 300
+)
+
+upset(
+  overlap_matrix_transcript,
+  sets = c("has_eggnog","has_ips","has_trinotate","has_genome"),
+  mainbar.y.label = "Trinity genes",
+  sets.x.label = "Trinity genes"
+)
+
+dev.off()
+
+# Genome-level UpSet
+png(
+  "results/annotation/upset_genome_level.png",
+  width = 2400,
+  height = 1800,
+  res = 300
+)
+
+upset(
+  overlap_matrix_genome,
+  sets = c("has_eggnog","has_ips","has_trinotate","has_genome"),
+  mainbar.y.label = "Unique genome loci",
+  sets.x.label = "Unique genome loci"
+)
+
+dev.off()
+
+```
+
 
 # Session Info
 ```{r session_info} 
 sessionInfo()
 ```
-
-
-
-
 
 
 

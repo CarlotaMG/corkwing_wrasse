@@ -8,24 +8,43 @@ This repository contains scripts and results for RNA-seq analysis of *Symphodus 
 
 This chapter includes:
 
-- Guided de novo transcriptome assembly using Tritiny  
-- PCA and clustering to visualize sample structure  
-- Model comparison to evaluate differential expression patterns and guide gene set selection  
-- Differential expression analyses across temperature treatments and pedigrees using DESeq2  
-- Selection of gene sets representing temperature-responsive, population-divergent, and hybrid expression inheritance patterns (see [Differential Expression section](scripts/DE/README.md#gene-set-framework) for details).  
-- Functional annotation using transcriptome-based approaches and genome-based annotation integration  
-- Functional enrichment of gene sets to identify associated biological processes and pathways  
-- Expression trajectory analyses to characterize thermal response dynamics across populations and gene sets  
+- Genome-guided de novo transcriptome assembly using Trinity  
+- PCA of sample structure and its association with body size and condition
+- Model selection, variance partitioning and family effects to guide the differential expression framework
+- Definition of gene sets representing conserved temperature responses, population divergence and thermal local adaptation candidates (Tiers 1, 2 and 2b) using DESeq2
+- Classification of hybrid expression inheritance (Tier 3)
+- Pairwise differential expression within origins and temperatures
+- Functional annotation combining transcriptome-based approaches and genome-based annotation
+- Functional enrichment (GO and KEGG) of the gene sets
+- Expression trajectory analyses of thermal responses across origins and gene sets
+
+See the [Gene Set Framework](scripts/DE/README.md#gene-set-framework) for definitions of the gene sets.
+
+![Chapter 1 analysis workflow](../docs/chapter1_rnaseq/chapter1_workflow.png)
+
+*Overview of the Chapter 1 analysis workflow. Letters correspond to the analysis steps described in the section READMEs.*
+
 ---
 
-## Table of Content
+## Table of Contents
 
-1. **[Transcriptome Assembly](scripts/assembly/README.md)**  
+1. **[Transcriptome Assembly and Quantification](scripts/assembly/README.md)** (including read quality control)  
 2. **[Sample Clustering](scripts/sample_clustering/README.md)**  
 3. **[Differential Expression](scripts/DE/README.md)**  
 4. **[Annotation](scripts/annotation/README.md)**  
 5. **[Functional Enrichment](scripts/functional_enrichment/README.md)**  
 6. **[Expression Trajectories](scripts/expression_trajectories/README.md)**
+
+### Order of analyses
+
+The table of contents groups the analyses by directory. Because several analyses use outputs of others, they were run in the following order:
+
+1. Transcriptome assembly and quantification: read quality control and trimming → genome mapping → genome-guided Trinity assembly → assembly evaluation → transcript quantification
+2. Transcriptome annotation pipelines (Trinotate, eggNOG-mapper, InterProScan and transcriptome–genome intersection), which only require the assembly
+3. R-based analyses: sample clustering → model comparison → Tier 1/2 gene sets → Tier 3 hybrid inheritance → annotation integration → pairwise differential expression → functional enrichment and expression trajectories
+
+The annotation integration uses the Tier gene sets and produces the annotation table used by the pairwise and trajectory analyses, which is why it falls between the differential expression analyses.
+
 ---
 
 ## Project Structure

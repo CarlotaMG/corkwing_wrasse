@@ -1,6 +1,6 @@
 # Corkwing Wrasse Genomics and Transcriptomics
 
-This repository accompanies a PhD project focused on the genomics and transcriptomics of the corkwing wrasse (*Symphodus melops*), a temperate marine fish. The project is organized into three chapters, each addressing a distinct aspect of evolutionary biology and molecular ecology — from gene expression and genomic divergence to population structure inferred from environmental DNA.
+This repository accompanies a PhD project on the genomics and transcriptomics of the corkwing wrasse (*Symphodus melops*), a temperate marine fish. The project combines RNA-seq of a common-garden temperature experiment with whole-genome sequencing (WGS) to study thermal responses, population divergence and hybridisation between southern and western Norwegian populations.
 
 ---
 
@@ -23,27 +23,22 @@ See full details in the [Chapter 1 README](https://github.com/CarlotaMG/corkwing
 
 ---
 
-## Chapter 2: Genomic Divergence, Selection, and Structural Variation *(planned)*
+## Chapter 2: Population Genomic Divergence from Whole-Genome Sequencing *(in progress)*
 
-This chapter will explore genomic divergence and structural variation using whole-genome sequencing (WGS) data. Planned analyses include:
+This chapter uses whole-genome sequencing (WGS) data to characterise genomic divergence between corkwing wrasse populations, with a focus on large differentiated genomic regions. Analyses include:
 
-- Population structure and selection scans using WGS data
-- Structural variant analysis using a chromosome-level reference genome
-- Integration with DE genes from Chapter 1
+- Read mapping to the *S. melops* reference genome and SNP calling
+- Population structure analyses
+- Chromosome-level genome scans of differentiation and linkage disequilibrium to identify large differentiated haplotype blocks, such as putative chromosomal inversions
+- Integration with the differentially expressed genes from Chapter 1
 
 This chapter is currently under development.
 
 ---
 
-## Chapter 3: Population Genomics Using eDNA *(planned)*
+## Chapter 3 *(planned)*
 
-This chapter will use environmental DNA (eDNA) to assess population structure and diversity across sampling sites. Planned analyses include:
-
-- eDNA sampling and extraction
-- Metabarcoding and bioinformatics processing
-- Population-level analyses
-
-This chapter is currently under development.
+This chapter will also be based on whole-genome sequencing data. Its scope is still to be defined.
 
 ---
 
@@ -58,8 +53,8 @@ https://carlotamg.github.io/corkwing_wrasse/
 ```
 corkwing_wrasse/
 ├── chapter1_rnaseq/     # RNA-seq analysis and transcriptome assembly
-├── chapter2_wgs/        # Whole-genome sequencing and variant analysis (planned)
-├── chapter3_edna/       # eDNA-based population genomics (planned)
+├── chapter2_wgs/        # Whole-genome sequencing: variant calling and population genomics (in progress)
+├── chapter3_wgs/        # Whole-genome sequencing (planned)
 ├── docs/                # Rendered HTML reports
 ├── LICENSE              # MIT license
 └── README.md            # Project overview (this file)

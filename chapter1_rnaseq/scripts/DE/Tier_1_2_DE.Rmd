@@ -1,11 +1,12 @@
 ---
-title: "Differential Expression Analysis of Corwing Wrasse"
+title: "Differential Expression Analysis and Gene Set Definition (Tiers 1, 2 and 2b)"
 author: "Carlota Myhre de Gouveia"
-date: "2025-24-04"
+date: "`r format(Sys.Date(), '%Y-%m-%d')`"
 output:
   html_document:
     toc: true
     toc_float: true
+    code_folding: hide
 ---
 
 ```{r setup, include=FALSE}
@@ -16,6 +17,20 @@ knitr::opts_knit$set(
 
 # Differential Expression Analysis with additive model
 
+This report summarizes gene-level differential expression analyses performed using the additive DESeq2 model selected during model comparison:
+
+~ temperature + origin + length
+
+Pairwise temperature and origin contrasts were combined with genes showing significant origin × temperature interaction effects (identified in the model comparison report) to define biologically meaningful gene sets associated with thermal responses and population divergence.
+
+The objectives of this analysis were to:
+
+- identify genes consistently associated with temperature across populations, with no evidence of origin-dependent temperature responses (Tier 1);
+- identify genes that differ in expression between Western and Southern populations, with no evidence that this divergence depends on temperature (Tier 2);
+- identify genes that differ between Western and Southern populations and whose divergence depends on temperature, as candidates for local thermal adaptation (Tier 2b).
+
+These gene sets provide a framework for subsequent functional enrichment analyses and for comparison with hybrid inheritance patterns investigated separately in Tier 3.
+
 ## Package Loading
 ```{r packages}
 
@@ -25,6 +40,7 @@ suppressPackageStartupMessages({
   library(apeglm)
   library(ashr)
   library(VennDiagram)
+  futile.logger::flog.threshold(futile.logger::ERROR, name = "VennDiagramLogger")  # no VennDiagram .log files
   library(readxl)
 })
   
@@ -55,6 +71,8 @@ sample_info <- read_excel("data/sample_conditions_rnaseq.xlsx") %>%
 sample_info <- sample_info %>%
   arrange(match(sample, colnames(abundance_matrix)))
 
+# Safety check: metadata rows must match count matrix columns exactly
+stopifnot(identical(sample_info$sample, colnames(abundance_matrix)))
 
 # Show preview of the abundance matrix
 knitr::kable(abundance_matrix[1:10, 1:10], caption = "Gene abundance matrix (first 10 genes × 10 samples)")
@@ -174,13 +192,13 @@ run_contrast_analysis <- function(contrast_table, factor_name, output_dir, alpha
     
     # Generate and save MA plot with up/downregulated gene counts
     png(filename = here::here(output_dir, paste0(name, "_MA_plot.png")), width = 800, height = 600)
-    plotMA(res, ylim = c(-10, 10), main = paste("MA Plot:", name, "-", shrinkage), alpha = alpha, colSig = "red")
+    DESeq2::plotMA(res, ylim = c(-10, 10), main = paste("MA Plot:", name, "-", shrinkage), alpha = alpha, colSig = "red")
     text(x = max(res$baseMean, na.rm = TRUE) * 0.7, y = 9, labels = paste("↑:", up), col = "blue", cex = 0.8)
     text(x = max(res$baseMean, na.rm = TRUE) * 0.7, y = -9, labels = paste("↓:", down), col = "blue", cex = 0.8)
     dev.off()
     
     # Also display MA plot inline in the report
-    plotMA(res, ylim = c(-10, 10), main = paste("MA Plot:", name, "-", shrinkage), alpha = alpha, colSig = "red")
+    DESeq2::plotMA(res, ylim = c(-10, 10), main = paste("MA Plot:", name, "-", shrinkage), alpha = alpha, colSig = "red")
     text(x = max(res$baseMean, na.rm = TRUE) * 0.7, y = 9, labels = paste("↑:", up), col = "blue", cex = 0.8)
     text(x = max(res$baseMean, na.rm = TRUE) * 0.7, y = -9, labels = paste("↓:", down), col = "blue", cex = 0.8)
     
@@ -249,56 +267,141 @@ The West vs South comparison yielded 1,498 DE genes, highlighting strong transcr
 ## Define venn plotting function
 ```{r define_plot_venn_function}
 
-# Plot Venn diagram to visualize overlap between sets of significant genes
-plot_venn <- function(genes_lists, contrast_name, output_dir) {
+temperature_contrast_colors <- c(
+  "15 vs 12" = "#80b1d3",
+  "18 vs 12" = "#fccde5",
+  "18 vs 15" = "#fdb462"
+)
+
+origin_contrast_colors <- c(
+  "S vs W" = "#9970ab",
+  "H vs W" = "#5ab4ac",
+  "S vs H" = "#F46D43"
+)
+
+plot_venn <- function(
+  genes_lists,
+  contrast_name,
+  output_dir,
+  fill_colors
+) {
+
+  fill_colors <- unname(fill_colors[names(genes_lists)])
+
   venn_plot <- venn.diagram(
     x = genes_lists,
     category.names = names(genes_lists),
     filename = NULL,
-    fill = c("red", "green", "blue"),
-    alpha = 0.5,
-    cex = 2,
-    fontface = "bold"
+
+    fill = fill_colors,
+    alpha = 0.6,
+
+    lwd = 2,
+    col = "black",
+
+    cex = 1.8,
+    cat.cex = 1.4,
+
+    fontface = "bold",
+    cat.fontface = "bold"
   )
-  
-  png(filename = file.path(output_dir, paste0("venn_", contrast_name, ".png")), width = 800, height = 800)
+
+  png(
+    filename = file.path(
+      output_dir,
+      paste0("venn_", contrast_name, ".png")
+    ),
+    width = 1200,
+    height = 1200,
+    res = 150
+  )
+
   grid.newpage()
   grid.draw(venn_plot)
   dev.off()
-  
+
   grid.newpage()
   grid.draw(venn_plot)
 }
 
 ```
 
+
 ## Prepare DE gene sets and plot venn diagrams for temperature contrast
 ```{r temperature_venn}
-# Prepare DE sets for temperature contrasts
-temp_contrasts <- c("15_vs_12", "18_vs_15", "18_vs_12")
-temp_sets <- setNames(lapply(temp_contrasts, function(name) {
-  file <- file.path("results/DE/temperature_contrast_additive_model", paste0(name, "_significant_genes.csv"))
-  rownames(read.csv(file, row.names = 1))
-}), c("15 vs 12", "18 vs 15", "18 vs 12"))
 
-# Plot Venn diagram
-plot_venn(temp_sets, "temperature_contrasts", "results/DE/temperature_contrast_additive_model")
+temp_contrasts <- c(
+  "15_vs_12",
+  "18_vs_15",
+  "18_vs_12"
+)
+
+temp_sets <- setNames(
+  lapply(temp_contrasts, function(name) {
+    file <- file.path(
+      "results/DE/temperature_contrast_additive_model",
+      paste0(name, "_significant_genes.csv")
+    )
+    rownames(read.csv(file, row.names = 1))
+  }),
+  c(
+    "15 vs 12",
+    "18 vs 15",
+    "18 vs 12"
+  )
+)
+
+plot_venn(
+  temp_sets,
+  "temperature_contrasts",
+  "results/DE/temperature_contrast_additive_model",
+  fill_colors = c(
+    temperature_contrast_colors["15 vs 12"],
+    temperature_contrast_colors["18 vs 15"],
+    temperature_contrast_colors["18 vs 12"]
+  )
+)
+
 ```
 
 ## Prepare DE transcripts sets and plot venn diagrams for origin contrast
 ```{r origin_venn}
 
-origin_contrasts <- c("H_vs_W", "S_vs_W", "S_vs_H")
-origin_labels    <- c("Hybrid vs West", "South vs West", "South vs Hybrid")
+origin_contrasts <- c(
+  "H_vs_W",
+  "S_vs_H",
+  "S_vs_W"
+)
 
-origin_sets <- setNames(lapply(seq_along(origin_contrasts), function(i) {
-  file <- file.path("results/DE/origin_contrast_additive_model",
-                    paste0(origin_contrasts[i], "_significant_genes.csv"))
-  rownames(read.csv(file, row.names = 1))
-}), origin_labels)
+origin_sets <- setNames(
+  lapply(origin_contrasts, function(name) {
 
-# Plot Venn diagram
-plot_venn(origin_sets, "origin_contrasts", "results/DE/origin_contrast_additive_model")
+    file <- file.path(
+      "results/DE/origin_contrast_additive_model",
+      paste0(name, "_significant_genes.csv")
+    )
+
+    rownames(read.csv(file, row.names = 1))
+
+  }),
+  c(
+    "H vs W",
+    "S vs H",
+    "S vs W"
+  )
+)
+
+plot_venn(
+  origin_sets,
+  "origin_contrasts",
+  "results/DE/origin_contrast_additive_model",
+  fill_colors = c(
+    origin_contrast_colors["H vs W"],
+    origin_contrast_colors["S vs H"],
+    origin_contrast_colors["S vs W"]
+  )
+)
+
 ```
 
 ## Function to load genes sets
@@ -362,18 +465,38 @@ write.csv(
   row.names = FALSE
 )
 ```
-
+----------
 # Gene Extraction for functional enrichment
 
-## Tier 1: Shared temperature-responsive genes across origins. Candidates for general temperature response. 
+## Interaction genes
+
+Genes with significant origin × temperature interaction effects were identified in the model comparison report using a likelihood ratio test comparing the interaction and additive models. These genes show origin-dependent responses to temperature and are used here to separate consistent from temperature-dependent effects.
+
+```{r load_interaction_genes}
+# Load genes with significant interaction effects (from model comparison report)
+interaction_genes <- read.csv(
+  "results/DE/interaction_effects/significant_interaction_genes.csv"
+)$gene_id
+
+cat("Interaction genes:", length(interaction_genes), "\n")
+```
+
+## Tier 1: Conserved temperature-responsive genes
 
 ### Biological Rationale
 
-Tier 1 identifies genes that are consistently regulated by temperature across all origins. By intersecting results from all pairwise temperature contrasts, this approach isolates genes involved in a general thermal response, independent of population-specific effects.
+Tier 1 identifies genes consistently associated with temperature across populations. Genes differentially expressed in all pairwise temperature contrasts under the additive model were retained, and genes with significant interaction effects were excluded. Tier 1 therefore represents a conserved temperature response with no evidence that it differs among origins.
 
 ```{r extract_tier1_genes}
-# Extract genes that are consistently DE across all temperature contrasts
-tier1_genes <- Reduce(intersect, temp_sets)
+# Genes DE in all pairwise temperature contrasts (additive model)
+tier1_all <- Reduce(intersect, temp_sets)
+
+# Tier 1: exclude genes with significant interaction effects
+tier1_genes <- setdiff(tier1_all, interaction_genes)
+
+cat("Genes DE in all temperature contrasts:", length(tier1_all), "\n")
+cat("Of which interaction genes (excluded):", length(intersect(tier1_all, interaction_genes)), "\n")
+cat("Tier 1 genes:", length(tier1_genes), "\n")
 
 # Save for functional enrichment
 write.csv(
@@ -383,16 +506,31 @@ write.csv(
 )
 ```
 
-## Tier 2: Constitutive divergence (West vs South)
+## Tier 2: Constitutive population divergence (West vs South)
 
 ### Biological Rationale
 
-Tier 2 identifies genes that show baseline expression differences between West and South origins while controlling for temperature. These represent population‑level divergence patterns that are consistent across temperatures and may reflect fixed genetic divergence.
+Tier 2 identifies genes that differ in expression between Western and Southern populations under the additive model, controlling for temperature, and show no significant interaction effect. These genes represent population-level transcriptional divergence with no evidence that it depends on temperature, and may reflect underlying genetic or regulatory differences between populations.
 
-```{r extract_tier2_genes}
-# Load constitutive origin differences (South vs West)
-pop_divergence_file <- "results/DE/origin_contrast_additive_model/S_vs_W_significant_genes.csv"
-tier2_genes <- rownames(read.csv(pop_divergence_file, row.names = 1))
+## Tier 2b: Temperature-dependent population divergence (local thermal adaptation candidates)
+
+### Biological Rationale
+
+Tier 2b identifies genes that differ in expression between Western and Southern populations and also show a significant origin × temperature interaction, indicating that their divergence depends on temperature. These genes combine population divergence with divergent thermal plasticity and therefore represent candidates for local thermal adaptation.
+
+```{r extract_tier2_tier2b_genes}
+# Population-divergent genes: South vs West (additive model)
+SW_genes <- origin_sets[["S_vs_W"]]
+
+# Tier 2: population divergence without significant interaction
+tier2_genes <- setdiff(SW_genes, interaction_genes)
+
+# Tier 2b: population divergence with significant interaction
+tier2b_genes <- intersect(SW_genes, interaction_genes)
+
+cat("South vs West DE genes:", length(SW_genes), "\n")
+cat("Tier 2 genes (no interaction):", length(tier2_genes), "\n")
+cat("Tier 2b genes (with interaction):", length(tier2b_genes), "\n")
 
 # Save for functional enrichment
 write.csv(
@@ -400,35 +538,7 @@ write.csv(
   "results/functional_enrichment/tier2_pop_divergence/tier2_pop_divergence_genes.csv",
   row.names = FALSE
 )
-```
 
-## Tier 2b: Local thermal adaptation candidates (divergence + plasticity overlap)
-
-### Biological Rationale
-
-Tier 2b  aims to identify genes that may be involved in thermal local adaptation between the south and the west populations. These candidates are defined by the overlap between constitutive differences from tier 2 and genes that showed significantly improved fit when including the interaction term.
-
-- **Constitutive differences** are identified using the additive model (`~ origin + temperature + length`) by comparing origins (West vs South) while controlling for temperature. These represent **baseline expression differences** that are consistent across temperatures and may reflect fixed genetic divergence.
-
-- **Interaction effects** are identified using a likelihood ratio test (LRT) comparing models with and without the `origin:temperature` interaction term. These transcripts show **origin-specific responses to temperature**, indicating **plasticity divergence**.
-
-By intersecting these two sets, we isolate transcripts that are:
-- **Diverged between origins**, and
-- **Differentially responsive to temperature depending on origin**
-This overlap represents the strongest candidates for thermal local adaptation, as they combine constitutive divergence with temperature‑responsive regulation.
-
-```{r extract_tier2b_genes}
-# Use Tier 2 genes
-constitutive_genes <- tier2_genes
-
-# Load interaction effect genes from LRT
-interaction_file <- "results/DE/interaction_effects/significant_interaction_genes.csv"
-interaction_genes <- rownames(read.csv(interaction_file, row.names = 1))
-
-# Overlap = strongest candidates for local thermal adaptation
-tier2b_genes <- intersect(constitutive_genes, interaction_genes)
-
-# Save for functional enrichment (nested under Tier 2 folder)
 write.csv(
   data.frame(gene_id = tier2b_genes),
   "results/functional_enrichment/tier2_pop_divergence/tier2b_local_adaptation/tier2b_local_adaptation_candidates.csv",
@@ -436,16 +546,18 @@ write.csv(
 )
 ```
 
-**Tier 3: Hybrid Inheritance**
+
+## Tier 3: Hybrid Inheritance
 In contrast to the other tiers, Tier 3 was analyzed separately using the condition model applied to an isoform‑level abundance matrix rather than a gene‑level matrix. Each origin–temperature combination was treated as a distinct group, allowing us to identify transcripts differentially expressed in hybrids relative to parental lines. This separate analysis highlights how parental expression programs are inherited, maintained, or disrupted in hybrids.
 
 
 ## Summary of Gene Extraction
 ```{r gene_summary}
-# Summarize the number of genes extracted for each tier
+# Summarize the number of genes in each gene set
 data.frame(
-  Tier = c("Tier 1", "Tier 2", "Tier 2b"),
+  Gene_set = c("Interaction genes", "Tier 1", "Tier 2", "Tier 2b"),
   Genes = c(
+    length(interaction_genes),
     length(tier1_genes),
     length(tier2_genes),
     length(tier2b_genes)
@@ -455,14 +567,14 @@ data.frame(
 
 # Summary
 
-This script performs Tier 1 and Tier 2 differential expression analyses using an additive DESeq2 model to investigate temperature responses and local adaptation in *Symphodus melops*.
-Pairwise temperature contrasts revealed 593 genes consistently regulated by temperature across all origins (Tier 1). For Tier 2, constitutive origin differences were defined using West vs. South origin fish, representing baseline population divergence. The overlap of these divergence genes with genes showing origin‑dependent temperature responses yielded 45 strong candidates for thermal local adaptation (Tier 2b). These gene sets were extracted and saved for downstream functional enrichment.
+This report defines gene sets for downstream analyses using the additive DESeq2 model (~ temperature + origin + length) in combination with genes showing significant origin × temperature interaction effects. Of the 593 genes differentially expressed in all pairwise temperature contrasts, 90 showed significant interaction effects and were excluded, yielding 503 Tier 1 genes representing a conserved temperature response. Of the 1,498 genes differentially expressed between Southern and Western fish, 1,453 showed no significant interaction effect (Tier 2, constitutive population divergence), whereas 45 showed significant interaction effects (Tier 2b, temperature-dependent population divergence and candidates for local thermal adaptation). These gene sets were saved for downstream functional enrichment, expression trajectory and hybrid inheritance analyses.
 
 
 # Session Info
 ```{r session_info} 
 sessionInfo()
 ```
+
 
 
 

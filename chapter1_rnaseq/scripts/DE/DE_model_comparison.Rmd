@@ -1,11 +1,12 @@
 ---
-title: "Model Comparison and Gene Extraction for Tier 2b"
+title: "Model Selection, Sample Structure and Family Effects"
 author: "Carlota Myhre de Gouveia"
-date: "2026-09-04"
+date: "`r format(Sys.Date(), '%Y-%m-%d')`"
 output:
   html_document:
     toc: true
     toc_float: true
+    code_folding: hide
 ---
 
 ```{r setup, include=FALSE}
@@ -13,6 +14,10 @@ knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
 knitr::opts_knit$set(
   root.dir   = here::here())
 ```
+
+# Introduction
+
+This report evaluates alternative statistical frameworks for differential expression analysis in juvenile corkwing wrasse (*Symphodus melops*). The primary objective was to identify the model that best captures the dominant sources of transcriptomic variation and provides the most appropriate basis for defining biologically meaningful gene sets in downstream analyses. Likelihood ratio tests (LRTs), variance partitioning, and sample clustering analyses were used to evaluate the inclusion of body length as a covariate, to compare the additive and interaction models, and to assess the relative contributions of temperature, population origin, body length, and origin-specific thermal responses to gene expression variation. Potential family effects arising from the pedigree structure of the sampled individuals were also evaluated.
 
 # Model comparison via likelihood ratio tests (LRTs)
 
@@ -34,29 +39,32 @@ suppressPackageStartupMessages({
 
 ## Data Import and Preprocessing
 ```{r load_data}
-# Load transcript abundance matrix
+# Load gene abundance matrix
 abundance_matrix <- read.table("data/DE/abundance_matrix.txt",
                                header = TRUE, row.names = 1, check.names = FALSE)
 
 colnames(abundance_matrix) <- sub(".*Melops", "", colnames(abundance_matrix))
 
+# Load sample metadata (including parental identities for family analyses)
 sample_info <- read_excel("data/sample_conditions_rnaseq.xlsx") %>%
   mutate(
-    sample = sub("L", "", RNA_Later_ID),   # matches abundance matrix columns
+    sample = sub("L", "", RNA_Later_ID),
     origin = factor(Origin, levels = c("W","H","S")),
     temperature = factor(`Temperature (celsius)`, levels = c(12,15,18)),
     condition = factor(RNAseqgroup,
                        levels = c("W12","W15","W18",
                                   "H12","H15","H18",
                                   "S12","S15","S18")),
-    length = scale(`Total length (mm)`)
+    length = scale(`Total length (mm)`),
+    sire = factor(Male_Breeder),
+    dam  = factor(Female_Breeder)
   ) %>%
-  select(sample, origin, temperature, condition, length)
-
-# Reorder sample_info rows to match abundance_matrix columns
-sample_info <- sample_info %>%
+  select(sample, origin, temperature, condition, length, sire, dam) %>%
+  # Reorder metadata rows to match abundance matrix columns
   arrange(match(sample, colnames(abundance_matrix)))
 
+# Safety check: metadata rows must match count matrix columns exactly
+stopifnot(identical(sample_info$sample, colnames(abundance_matrix)))
 
 # Show preview of the abundance matrix
 knitr::kable(abundance_matrix[1:10, 1:10], caption = "Gene abundance matrix (first 10 genes × 10 samples)")
@@ -104,7 +112,7 @@ dds_interaction <- DESeqDataSetFromMatrix(
 )
 ```
 
-## Compare simple additive vs additive with lenght
+## Compare additive model with and without length
 ```{r ltr_add_vs_add_len}
 ## Run DESeq2 for length-adjusted additive model
 dds_additive <- DESeq(dds_additive)
@@ -119,8 +127,7 @@ dds_lrt_length_vs_add <- DESeq(
 res_length_vs_add <- results(dds_lrt_length_vs_add, alpha = 0.05)
 summary(res_length_vs_add)
 ```
-
-The likelihood ratio test comparing the additive model with and without length identified 6,900 genes where body size explained significant variation. Because body size serves as a proxy for developmental stage, we included length as a covariate in all subsequent models. This ensures that observed effects in condition, additive, and interaction analyses reflect biological factors of interest rather than developmental differences.
+The likelihood ratio test comparing the additive model with and without length identified 7,046 genes for which body length explained significant variation. Because body length serves as a proxy for developmental stage, length was included as a covariate in all subsequent models. This ensures that observed effects in condition, additive, and interaction analyses reflect biological factors of interest rather than developmental differences.
 
 
 ## Run DESeq2 for full model
@@ -129,7 +136,7 @@ dds_interaction <- DESeq(dds_interaction)
 ```
 
 ## Compare interaction vs additive model
-```{r ltr_interaction_vs_additive}
+```{r lrt_interaction_vs_additive}
 dds_lrt_inter_vs_add <- DESeq(
   dds_interaction,
   test    = "LRT",
@@ -139,42 +146,33 @@ res_inter_vs_add <- results(dds_lrt_inter_vs_add, alpha = 0.05)
 summary(res_inter_vs_add)
 
 ```
-## Extract genes with significant interaction effects for Tier 2b. These are candidates for origin-specific temperature responses.
-```{r extract_interaction_genes_for_tier2b}
+## Extract genes with significant interaction effects
+These genes show origin-dependent responses to temperature. They are analysed downstream as a separate gene set and are used to define Tier 2b candidates.
+```{r extract_interaction_genes}
 
 # Filter transcripts with adjusted p-value < 0.05 from the LRT
-interaction_transcripts <- rownames(res_inter_vs_add)[which(res_inter_vs_add$padj < 0.05)]
+interaction_genes <- rownames(res_inter_vs_add)[which(res_inter_vs_add$padj < 0.05)]
 
-# Save to file for use in additive model DE script (Tier 2 overlap)
+# Save for downstream analyses (Tier 2b definition, pairwise contrasts, expression trajectories)
 write.csv(
-  data.frame(transcript_id = interaction_transcripts),
+  data.frame(gene_id = interaction_genes),
   "results/DE/interaction_effects/significant_interaction_genes.csv",
   row.names = FALSE
 )
 
-# Print number of transcripts
-cat("Number of genes with significant interaction effects:", length(interaction_transcripts), "\n")
+# Print number of genes
+cat("Number of genes with significant interaction effects:", length(interaction_genes), "\n")
 ```
-
-## Compare condition vs null model
-```{r ltr_condition_vs_null}
-dds_condition <- DESeq(dds_condition)
-dds_lrt_cond_vs_null <- DESeq(dds_condition, test = "LRT", reduced = ~ 1)
-res_cond_vs_null <- results(dds_lrt_cond_vs_null, alpha = 0.05)
-summary(res_cond_vs_null)
-```
-
-## Compare additive vs null model
-```{r ltr_additive_vs_null}
-dds_additive <- DESeq(dds_additive)
-dds_lrt_add_vs_null <- DESeq(dds_additive, test = "LRT", reduced = ~ 1)
+## Compare additive vs length-only model
+```{r lrt_additive_vs_length}
+dds_lrt_add_vs_null <- DESeq(dds_additive, test = "LRT", reduced = ~ length)
 res_add_vs_null <- results(dds_lrt_add_vs_null, alpha = 0.05)
 summary(res_add_vs_null)
 ```
 
-## Compare interaction vs null model
-```{r ltr_interaction_vs_null}
-dds_lrt_inter_vs_null <- DESeq(dds_interaction, test = "LRT", reduced = ~ 1)
+## Compare interaction vs length-only model
+```{r ltr_interaction_vs_length}
+dds_lrt_inter_vs_null <- DESeq(dds_interaction, test = "LRT", reduced = ~ length)
 res_inter_vs_null <- results(dds_lrt_inter_vs_null, alpha = 0.05)
 summary(res_inter_vs_null)
 ```
@@ -184,10 +182,9 @@ summary(res_inter_vs_null)
 
 # Create list of significant genes from each comparison
 listInput <- list(
-  Inter_vs_Add = rownames(res_inter_vs_add)[which(res_inter_vs_add$padj < 0.05)],
-  Cond_vs_Null = rownames(res_cond_vs_null)[which(res_cond_vs_null$padj < 0.05)],
-  Add_vs_Null  = rownames(res_add_vs_null)[which(res_add_vs_null$padj < 0.05)],
-  Inter_vs_Null = rownames(res_inter_vs_null)[which(res_inter_vs_null$padj < 0.05)]
+  Inter_vs_Add    = rownames(res_inter_vs_add)[which(res_inter_vs_add$padj < 0.05)],
+  Add_vs_Length   = rownames(res_add_vs_null)[which(res_add_vs_null$padj < 0.05)],
+  Inter_vs_Length = rownames(res_inter_vs_null)[which(res_inter_vs_null$padj < 0.05)]
 )
 
 # UpSet plot
@@ -196,28 +193,28 @@ upset(fromList(listInput), order.by = "freq", main.bar.color = "steelblue")
 # Intersection table
 all_genes <- unique(unlist(listInput))
 presence_df <- tibble(
-  gene = all_genes,
-  Inter_vs_Add = all_genes %in% listInput$Inter_vs_Add,
-  Cond_vs_Null = all_genes %in% listInput$Cond_vs_Null,
-  Add_vs_Null  = all_genes %in% listInput$Add_vs_Null,
-  Inter_vs_Null = all_genes %in% listInput$Inter_vs_Null
+  gene            = all_genes,
+  Inter_vs_Add    = all_genes %in% listInput$Inter_vs_Add,
+  Add_vs_Length   = all_genes %in% listInput$Add_vs_Length,
+  Inter_vs_Length = all_genes %in% listInput$Inter_vs_Length
 )
 
 summary_table <- presence_df %>%
-  group_by(Inter_vs_Add, Cond_vs_Null, Add_vs_Null, Inter_vs_Null) %>%
+  group_by(Inter_vs_Add, Add_vs_Length, Inter_vs_Length) %>%
   summarise(GeneCount = n(), .groups = "drop") %>%
   arrange(desc(GeneCount))
 
 print(summary_table)
 
-# Totals for each model
+# Totals for each comparison
 totals_table <- tibble(
-  Model = c("Interaction vs Additive", "Condition vs Null", "Additive vs Null", "Interaction vs Null"),
+  Model = c("Interaction vs Additive",
+            "Additive vs Length-only",
+            "Interaction vs Length-only"),
   SignificantGenes = c(
     length(listInput$Inter_vs_Add),
-    length(listInput$Cond_vs_Null),
-    length(listInput$Add_vs_Null),
-    length(listInput$Inter_vs_Null)
+    length(listInput$Add_vs_Length),
+    length(listInput$Inter_vs_Length)
   )
 )
 
@@ -225,7 +222,7 @@ print(totals_table)
 
 ```
 
-The overlap analysis shows that the additive vs null comparison yielded the largest set of significant genes (26,402), including 3,810 genes unique to the additive model. In contrast, the condition vs null and interaction vs null comparisons each identified 24,736 genes, with nearly identical sets because both models flexibly partition variance across origin–temperature combinations. Within this overlap, 2,053 genes were significant in condition and interaction models but not in the additive framework, reflecting transcripts that are only detected when variance is modeled at the full condition level. The interaction vs additive comparison identified only 977 genes (0.6%), highlighting a small subset where the interaction term improves fit. Together, these results indicate that the additive model not only captures the broadest biological signal but also contributes a larger number of unique genes compared to the condition and interaction frameworks, while the condition/interaction models identify a modest subset of genes tied to fine‑grained group effects.
+Relative to a length-only model, the additive model identified 23,144 genes and the interaction model 21,265 genes with significant effects of temperature and/or origin. Most genes (19,205) were detected by both models. A further 3,939 genes were detected only by the additive model, consistent with its greater statistical power for effects that are shared across origins, since it estimates fewer parameters (four rather than eight beyond length). Conversely, 2,060 genes were detected only by the interaction model, reflecting genes whose expression differs among specific origin–temperature combinations. The interaction vs additive comparison identified 977 genes (3.5% of genes retained after independent filtering) for which the interaction term significantly improved model fit; most of these (860) were also detected by both models relative to the length-only model.
 
 
 # Variance partition
@@ -241,8 +238,8 @@ vsd <- vst(dds_interaction, blind = FALSE)
 expr_matrix <- assay(vsd)
 metadata <- as.data.frame(colData(vsd))
 
-# Sanity check: ensure sample names align
-stopifnot(setequal(colnames(expr_matrix), rownames(metadata)))
+# Sanity check: metadata rows must match expression matrix columns (same order)
+stopifnot(identical(metadata$sample, colnames(expr_matrix)))
 
 # Filter out low-variance genes
 expr_filtered <- expr_matrix[rowVars(expr_matrix) > 0.1, ]
@@ -290,19 +287,25 @@ varPart_interaction <- extractVarPart(fit_interaction)
 
 
 # Plot 1: Condition model
-plotVarPart(varPart_condition) +
+p_condition <- plotVarPart(varPart_condition) +
   theme_minimal(base_size = 14) +
-  ggtitle("Variance Partitioning - Condition Model")
+  ggtitle("Variance Partitioning - Condition Model (total group effect)")
+
+p_condition
 
 # Plot 2: Additive model
-plotVarPart(varPart_additive) +
+p_additive <- plotVarPart(varPart_additive) +
   theme_minimal(base_size = 14) +
   ggtitle("Variance Partitioning - Additive Model")
 
+p_additive
+
 # Plot 3: Interaction model
-plotVarPart(varPart_interaction) +
+p_interaction <- plotVarPart(varPart_interaction) +
   theme_minimal(base_size = 14) +
   ggtitle("Variance Partitioning - Interaction Model")
+
+p_interaction
 
 # Convert to data frames and add model labels
 vp_add <- as.data.frame(varPart_additive) %>% mutate(Model = "Additive")
@@ -315,32 +318,40 @@ vp_combined <- bind_rows(vp_add, vp_int, vp_cond) %>%
   filter(is.finite(Variance))
 
 # Plot 4a: Boxplot comparison
-ggplot(vp_combined, aes(x = Factor, y = Variance, fill = Model)) +
+p_box <- ggplot(vp_combined, aes(x = Factor, y = Variance, fill = Model)) +
   geom_boxplot(outlier.size = 0.5) +
   theme_minimal(base_size = 14) +
   labs(title = "Variance Explained by Factor: All Models")
 
-# Plot 4b: Violin plot comparison 
-ggplot(vp_combined, aes(x = Factor, y = Variance, fill = Model)) +
+p_box
+
+# Plot 4b: Violin plot comparison
+p_violin <- ggplot(vp_combined, aes(x = Factor, y = Variance, fill = Model)) +
   geom_violin(trim = FALSE, scale = "width") +
   theme_minimal(base_size = 14) +
-  labs(title = "Variance Distribution by Factor: All Models")
+	labs(title = "Variance Distribution by Factor: All Models")
+
+p_violin
 
 
 ```
-Boxplots and violin plots show that temperature consistently explains the largest share of variance, while origin contributes little.
+Boxplots and violin plots show that temperature consistently explains the largest share of variance, whereas origin contributes little. The condition model, in which the nine origin–temperature groups were modelled as a single factor, was included as a reference for the total variance explained by experimental group.
 
-## Lenght correlations
+## Length correlations
 ```{r len_correlations}
-cor(as.numeric(metadata$length), as.numeric(metadata$origin))
-cor(as.numeric(metadata$length), as.numeric(metadata$temperature))
+# Length vs origin (categorical): Kruskal-Wallis test
+kruskal.test(as.numeric(length) ~ origin, data = metadata)
+
+# Length vs temperature (ordered, evenly spaced): Spearman correlation
+cor.test(as.numeric(metadata$length),
+         as.numeric(as.character(metadata$temperature)),
+         method = "spearman")
 ```
-The correlation between length and origin was weak (r ≈ 0.14), suggesting that body length is largely independent of population of origin. In contrast, length showed a modest negative correlation with temperature (r ≈ –0.26), indicating that individuals from higher temperature treatments tended to be slightly shorter. 
-Together, these results imply that length is not confounded with origin, but partially overlaps with temperature effects. Since variance partitioning showed that length explains more variance in gene expression than origin, it represents an important axis of biological variation. Including length as a fixed effect in downstream models helps control for growth differences while still allowing clear interpretation of origin and temperature effects.
+Body length did not differ significantly among origins (Kruskal–Wallis χ² = 0.74, df = 2, P = 0.69), indicating that length is not confounded with population of origin. Length showed a weak negative association with temperature treatment (Spearman's ρ = –0.27, P = 0.098), suggesting that individuals from warmer treatments tended to be slightly shorter, although this trend was not statistically significant. Because variance partitioning showed that length explains more variance in gene expression than origin, it represents an important axis of biological variation. Including length as a covariate in downstream models controls for differences in growth and developmental stage while still allowing clear interpretation of origin and temperature effects.
 
 
 ## Average variance explained by each factor across models
-```{r variance table}
+```{r variance_table}
 # Compute averages separately
 avg_condition   <- colMeans(varPart_condition)
 avg_additive    <- colMeans(varPart_additive)
@@ -356,76 +367,345 @@ avg_var <- full_join(df_condition, df_additive, by="Factor") %>%
            full_join(df_interaction, by="Factor")
 
 # Display table
-kable(avg_var, digits = 3,
-      caption = "Average variance explained by each factor across models")
+
+knitr::kable(
+  avg_var,
+  digits = 3,
+  caption = "Average variance explained by each factor across models"
+)
+
 ```
-Model choice justification: Variance partitioning showed that temperature (~22–24%) and length (~7–8%) were the dominant sources of variance, while origin contributed little (~3%). The origin × temperature interaction explained ~5–6% variance overall, and likelihood ratio tests identified only ~1% of genes with significant interaction effects. Because the interaction term contributes modestly at the global level, we adopted the additive model for variance partitioning to maintain parsimony and interpretability. Interaction‑responsive genes identified by LTR were analyzed separately to highlight population‑specific responses to temperature.
+Model choice justification: Variance partitioning showed that temperature (~22–24%) and length (~8%) were the dominant sources of variance, whereas origin contributed little (~3%). The origin × temperature interaction explained ~6% of variance overall, and the likelihood ratio test identified 977 genes with significant interaction effects (3.5% of genes retained after independent filtering). Because the interaction term contributed modestly at the global level, the more parsimonious additive model was selected for downstream estimation of overall temperature and origin effects. In downstream analyses, gene sets were defined by combining additive-model results with the interaction genes identified here: genes with consistent temperature effects (Tier 1) or population differences (Tier 2) were retained only if they showed no significant interaction effect, whereas population-divergent genes with significant interaction effects were classified as Tier 2b (see Tier 1/2 differential expression report). Genes with significant interaction effects were also retained as a separate gene set to characterise population-specific responses to temperature, and the interaction model was used for pairwise contrasts among origins within temperatures and among temperatures within origins (see pairwise contrast report).
 
 
 # Sample Clustering
 
 ## MDS Plot
 ```{r mds_plot, fig.width=8, fig.height=6}
+
 # Compute Euclidean distance matrix
-dist_matrix <- dist(t(assay(vsd)))  # transpose so samples are rows
+dist_matrix <- dist(t(assay(vsd)))
 
 # Perform classical MDS
 mds_coords <- cmdscale(dist_matrix, k = 2)
+
 mds_df <- as.data.frame(mds_coords)
 colnames(mds_df) <- c("MDS1", "MDS2")
+
 mds_df$Sample <- colnames(vsd)
-mds_df <- cbind(mds_df, as.data.frame(colData(vsd)))
-
-# Plot MDS with color by Temperature and shape by Origin
-ggplot(mds_df, aes(x = MDS1, y = MDS2, 
-                   color = factor(temperature), shape = factor(origin))) +
-  geom_point(size = 3) +
-  stat_ellipse(aes(group = temperature), type = "t", level = 0.95, linetype = 2) +
-  labs(title = "MDS Plot of Trinity-derived Counts",
-       color = "Temperature", shape = "Origin") +
-  theme_minimal(base_size = 14)
-
-# Save to file
-ggsave(
-  filename = "results/sample_clustering/MDS/MDS_plot.png",
-  width = 8, height = 6, dpi = 300
+mds_df <- cbind(
+  mds_df,
+  as.data.frame(colData(vsd))
 )
 
+# Plot MDS with colour by temperature and shape by origin
+p_mds <- ggplot(
+  mds_df,
+  aes(
+    x = MDS1,
+    y = MDS2,
+    color = factor(temperature),
+    shape = factor(origin)
+  )
+) +
+  geom_point(size = 4) +
+  stat_ellipse(
+    aes(group = temperature),
+    type = "t",
+    level = 0.95,
+    linetype = 2
+  ) +
+  scale_color_manual(
+    values = c(
+      "12" = "#4C78A8",
+      "15" = "#e6ab02",
+      "18" = "#E45756"
+    )
+  ) +
+  labs(
+    title = "MDS Plot of Trinity-derived Counts",
+    color = "Temperature",
+    shape = "Origin"
+  ) +
+  theme_minimal(base_size = 14)
+
+p_mds
+
 ```
-Samples cluster primarily by temperature, with weaker separation by origin, supporting the additive model.
+
+Samples clustered primarily by temperature, with weaker separation by origin, consistent with temperature being the dominant source of transcriptomic variation. 
 
 ## Sample-to-sample distance heatmap
 ```{r sample_distance_heatmap}
-## Sample-to-sample distance heatmap
+
+# Sample-to-sample distance heatmap
+
 sampleDists <- dist(t(expr_matrix))
+
 sampleDistMatrix <- as.matrix(sampleDists)
+
 rownames(sampleDistMatrix) <- colnames(expr_matrix)
 colnames(sampleDistMatrix) <- colnames(expr_matrix)
 
-# Use only categorical annotations
+# Annotation data
+
 ann_col <- metadata %>%
-  select(condition, origin, temperature) %>%
+  select(origin, temperature) %>%
   as.data.frame()
+
 rownames(ann_col) <- metadata$sample
 
-pheatmap(sampleDistMatrix,
-         clustering_distance_rows = sampleDists,
-         clustering_distance_cols = sampleDists,
-         annotation_col = ann_col,
-         main = "Sample-to-sample distances")
+# Annotation colours
+
+ann_colors <- list(
+
+  origin = c(
+    "W" = "#8da0cb",
+    "H" = "#66c2a5",
+    "S" = "#fc8d62"
+  ),
+
+  temperature = c(
+    "12" = "#4C78A8",
+    "15" = "#e6ab02",
+    "18" = "#E45756"
+  )
+
+)
+
+heatmap <- pheatmap(
+  sampleDistMatrix,
+  clustering_distance_rows = sampleDists,
+  clustering_distance_cols = sampleDists,
+  annotation_col = ann_col,
+  annotation_colors = ann_colors,
+  main = "Sample-to-sample distances"
+)
+
+heatmap
+
+```
+
+The sample-to-sample distance heatmap revealed clear grouping of individuals reared at 12 °C across origins, whereas clustering among the 15 °C and 18 °C treatments was less distinct. This indicates that temperature is the dominant factor structuring transcriptomic profiles, whereas population origin contributed less, and the nine experimental groups did not form fully distinct clusters.
+
+## Individuals clustering outside their temperature treatment
+```{r mds_outliers}
+# Temperature centres in MDS space (median, robust to outlying individuals)
+centroids <- mds_df %>%
+  group_by(temperature) %>%
+  summarise(c1 = median(MDS1), c2 = median(MDS2), .groups = "drop")
+
+# Distance of each sample to each temperature centre
+dist_to_centroid <- sapply(seq_len(nrow(centroids)), function(i) {
+  sqrt((mds_df$MDS1 - centroids$c1[i])^2 + (mds_df$MDS2 - centroids$c2[i])^2)
+})
+colnames(dist_to_centroid) <- as.character(centroids$temperature)
+
+# Assign each sample to the nearest temperature centre
+mds_df$nearest_temperature <- colnames(dist_to_centroid)[apply(dist_to_centroid, 1, which.min)]
+
+# Association between MDS1 and body length (checks whether size explains individual positions)
+cor.test(mds_df$MDS1, as.numeric(mds_df$length), method = "spearman")
+
+# Association between MDS2 and body length
+cor.test(mds_df$MDS2, as.numeric(mds_df$length), method = "spearman")
+
+# List individuals whose nearest centre differs from their treatment
+mds_df %>%
+  filter(as.character(temperature) != nearest_temperature) %>%
+  select(Sample, condition, nearest_temperature, MDS1, MDS2, sire, dam) %>%
+  knitr::kable(digits = 1,
+               caption = "Individuals closest to a different temperature centre in MDS space")
 ```
 
 
+Individuals positioned outside their temperature treatment were apparent in both the MDS plot and the sample-to-sample distance heatmap. Four individuals clearly clustered with a different temperature treatment than their own (a fifth, L1131, was assigned to the 18 °C centre but lay at the boundary between the 15 °C and 18 °C samples). All Western individuals, and all Southern individuals reared at 12 °C and 15 °C, clustered with their respective temperature treatments. Both Southern individuals reared at 18 °C were positioned away from the 18 °C samples: one (L1158) clustered with the 12 °C samples and the other (L1126) with the 15 °C samples, despite neither being unusually small (15.7 and 20.7 mm). Among hybrids, one individual reared at 18 °C (L1082) clustered with the 15 °C samples, and one individual reared at 15 °C (L1014) clustered with the 18 °C samples. Although both were among the smallest individuals sampled (10.9 and 12.1 mm), body length was associated with MDS1 (Spearman's ρ = 0.43, P = 0.006) but not with MDS2 (ρ = 0.07, P = 0.69), the axis separating the 15 °C and 18 °C samples, indicating that body size does not account for their positions. Because the 15 °C and 18 °C clusters were adjacent in MDS space, assignments between these two treatments should be interpreted with caution.
 
-The sample‑to‑sample distance heatmap revealed clear grouping of individuals at 12°C across origins, while clustering among the 15°C and 18°C conditions was less distinct. This indicates that temperature is the dominant factor structuring transcriptomic profiles, whereas population origin contributed little, and the nine experimental groups did not form fully distinct clusters.
+# Family structure
+
+One Western male breeder (sire W435) contributed 15 of the 39 sequenced individuals (9 Western and 6 hybrid offspring), and hybrids originated from both cross directions (7 with a Southern female breeder and 8 with a Western female breeder). Potential family effects were therefore evaluated using (1) variance partitioning including male and female breeders, (2) sample clustering of W435 offspring, and (3) targeted likelihood ratio tests for a W435 paternal effect and for cross direction in hybrids.
+
+## Variance partitioning including male and female breeders
+```{r varpart_family}
+# Ensure factors
+metadata$sire <- factor(metadata$sire)
+metadata$dam  <- factor(metadata$dam)
+
+# Check how strongly breeders are confounded with origin, temperature and length
+C <- canCorPairs(~ origin + temperature + length + sire + dam, metadata)
+plotCorrMatrix(C)
+
+# Interaction model with male (sire) and female (dam) breeders as random effects
+form_family <- ~ (1|origin) + (1|temperature) + (1|origin:temperature) +
+                 length + (1|sire) + (1|dam)
+
+varPart_family <- fitExtractVarPartModel(expr_filtered, form_family, metadata)
+
+plotVarPart(sortCols(varPart_family)) +
+  theme_minimal(base_size = 14) +
+  ggtitle("Variance Partitioning - Interaction Model + Breeders")
+
+# Compare mean variance explained with and without breeders (percent)
+avg_family <- colMeans(varPart_family)
+
+varpart_comparison <- full_join(
+  data.frame(Factor = names(avg_interaction), Interaction = avg_interaction),
+  data.frame(Factor = names(avg_family), Interaction_with_breeders = avg_family),
+  by = "Factor"
+) %>%
+  mutate(
+    Factor = recode(Factor,
+                    "sire"               = "Male breeder",
+                    "dam"                = "Female breeder",
+                    "origin:temperature" = "Origin × temperature",
+                    "temperature"        = "Temperature",
+                    "origin"             = "Origin",
+                    "length"             = "Length"),
+    across(where(is.numeric), ~ round(.x * 100, 1))
+  )
+
+knitr::kable(
+  varpart_comparison,
+  caption = "Mean variance explained (%) by each factor with and without male and female breeders"
+)
+
+# Save for the supplementary material
+write.csv(
+  varpart_comparison,
+  "results/sample_clustering/model_selection/varpart_breeders_comparison.csv",
+  row.names = FALSE
+)
+```
+
+Male and female breeders were correlated with origin, temperature and length, because most breeders contributed only one or two offspring and were therefore represented in a single origin and often a single temperature treatment. Nevertheless, including breeders in the variance partitioning model left the variance explained by temperature (22.4%), origin (2.7%), the origin × temperature interaction (5.4%) and length (7.6%) virtually unchanged. Male breeders explained little variance (0.4%), whereas female breeders explained 5.5%, almost entirely at the expense of residual variance (61.7% to 56.1%). Because most female breeders contributed few offspring, this component may partly reflect individual-level variation rather than maternal effects alone. Overall, these results indicate that family structure did not confound the estimated effects of temperature and origin.
+
+
+## MDS of W435 offspring
+```{r mds_W435, fig.width=12, fig.height=5}
+# Label W435 offspring
+mds_df$W435 <- ifelse(mds_df$sire == "W435", "W435 offspring", "Other male breeder")
+
+# Plot MDS by temperature, highlighting W435 offspring
+p_mds_W435 <- ggplot(mds_df, aes(x = MDS1, y = MDS2, colour = W435, shape = factor(origin))) +
+  geom_point(size = 3) +
+  facet_wrap(~ temperature) +
+  scale_colour_manual(values = c("W435 offspring" = "#d95f02", "Other male breeder" = "grey50")) +
+  labs(colour = "Male breeder", shape = "Origin",
+       title = "MDS by temperature: W435 offspring vs other male breeders") +
+  theme_minimal(base_size = 13)
+
+p_mds_W435
+```
+
+
+Within each temperature treatment, W435 offspring were interspersed with individuals of the same origin sired by other male breeders and did not form a distinct group. W435 hybrids were not positioned closer to Western individuals than hybrids sired by other male breeders, and at 15 °C the four W435 hybrids were widely dispersed across the 15 °C samples, indicating that offspring of this male breeder did not share a common expression profile.
+
+
+## Targeted test: W435 paternal effect
+```{r W435_LRT}
+# Add W435 offspring indicator
+sample_info_W435 <- sample_info %>%
+  mutate(W435 = factor(ifelse(sire == "W435", "yes", "no")))
+
+# Interaction model with and without W435 indicator
+dds_W435 <- DESeqDataSetFromMatrix(
+  countData = abundance_matrix,
+  colData   = sample_info_W435,
+  design    = ~ temperature * origin + length + W435
+)
+
+dds_W435 <- DESeq(
+  dds_W435,
+  test    = "LRT",
+  reduced = ~ temperature * origin + length
+)
+
+res_W435 <- results(dds_W435, alpha = 0.05)
+summary(res_W435)
+
+# Check that the W435 coefficient is included in the model
+resultsNames(dds_W435)
+
+# Significant genes and p-value diagnostics
+W435_genes <- rownames(res_W435)[which(res_W435$padj < 0.05)]
+cat("Genes with a significant W435 effect:", length(W435_genes), "\n")
+cat("Minimum adjusted p-value:", min(res_W435$padj, na.rm = TRUE), "\n")
+
+hist(res_W435$pvalue[res_W435$baseMean > 10], breaks = 50,
+     main = "W435 effect: p-values (baseMean > 10)", xlab = "p-value")
+```
+
+
+No genes showed a significant W435 paternal effect (likelihood ratio test, adjusted P < 0.05; minimum adjusted P = 0.050). Among the 33,512 genes with mean counts > 10, only 12 had raw P < 0.001, fewer than the 34 expected under the null hypothesis, and the p-value distribution showed no enrichment of small p-values (see comparison below). Consistent with the variance partitioning, in which male breeders explained 0.4% of expression variance, these results provide no evidence that the over-representation of W435 offspring drove the observed origin or inheritance patterns.
+
+
+
+## Targeted test: cross direction in hybrids (maternal origin)
+```{r maternal_LRT}
+# Add indicator for hybrids with a Southern female breeder
+sample_info_mat <- sample_info %>%
+  mutate(S_mother_hybrid = factor(ifelse(origin == "H" & grepl("^S", dam), "yes", "no")))
+
+# Check group sizes
+table(sample_info_mat$origin, sample_info_mat$S_mother_hybrid)
+
+# Interaction model with and without cross-direction indicator
+dds_mat <- DESeqDataSetFromMatrix(
+  countData = abundance_matrix,
+  colData   = sample_info_mat,
+  design    = ~ temperature * origin + length + S_mother_hybrid
+)
+
+dds_mat <- DESeq(
+  dds_mat,
+  test    = "LRT",
+  reduced = ~ temperature * origin + length
+)
+
+res_mat <- results(dds_mat, alpha = 0.05)
+summary(res_mat)
+
+# Significant genes and p-value diagnostics
+mat_genes <- rownames(res_mat)[which(res_mat$padj < 0.05)]
+cat("Genes with a significant maternal-origin effect in hybrids:", length(mat_genes), "\n")
+cat("Minimum adjusted p-value:", min(res_mat$padj, na.rm = TRUE), "\n")
+cat("Genes with raw p < 0.001:", sum(res_mat$pvalue < 0.001, na.rm = TRUE), "\n")
+
+hist(res_mat$pvalue[res_mat$baseMean > 10], breaks = 50,
+     main = "Cross direction: p-values (baseMean > 10)", xlab = "p-value")
+```
+
+No genes showed a significant effect of cross direction in hybrids (likelihood ratio test, adjusted P < 0.05; minimum adjusted P = 0.22). However, the p-value distribution showed a clear enrichment of small p-values: among the 33,512 genes with mean counts > 10, 86 had raw P < 0.001, compared with 34 expected under the null hypothesis (see comparison below). This indicates a weak but widespread effect of cross direction, distributed across many genes with small individual effects that the limited replication (7 vs 8 hybrids across three temperatures) could not resolve at the level of individual genes. This pattern is consistent with the variance partitioning, in which female breeders explained 5.5% of expression variance compared with 0.4% for male breeders. Because six of the seven hybrids with a Southern female breeder were also W435 offspring, paternal and maternal effects cannot be fully separated within hybrids; however, the absence of any W435 signal in the paternal test, which also included Western individuals, suggests that this signal is more likely maternal than paternal in origin.
+
+## Comparison of p-value enrichment between family tests
+```{r family_pvalue_check}
+# Expected vs observed raw p < 0.001 among expressed genes (baseMean > 10)
+family_tests <- list(W435 = res_W435, Cross_direction = res_mat)
+
+for (test in names(family_tests)) {
+  res  <- family_tests[[test]]
+  keep <- res$baseMean > 10 & !is.na(res$pvalue)
+  cat(test,
+      "| genes tested:", sum(keep),
+      "| observed p < 0.001:", sum(res$pvalue[keep] < 0.001),
+      "| expected under null:", round(0.001 * sum(keep)), "\n")
+}
+```
+
+Together, these analyses indicate that family structure did not confound the main effects of temperature and origin, and that the over-represented male breeder W435 had no detectable effect on gene expression. A weak, diffuse maternal (cross-direction) effect was detected in hybrids. Because cross direction was unevenly distributed among hybrid temperature groups (Southern female breeders: 1 of 5 hybrids at 12 °C, 4 of 5 at 15 °C, and 2 of 5 at 18 °C), this effect may contribute to differences among hybrid groups and should be considered when interpreting temperature-dependent patterns of hybrid inheritance.
+
 
 # Summary
 
-This script compares condition, additive, and interaction models using variance partitioning and LRTs to evaluate differential expression patterns in *Symphodus melops*. 
 The likelihood ratio test comparing the additive model with and without length identified 6,900 genes where body size explained significant variation. Because body size serves as a proxy for developmental stage, we included length as a covariate in all subsequent models. This ensures that observed effects reflect biological factors of interest rather than developmental differences.
 The condition model explained the highest proportion of variance, reflecting its flexibility in treating each origin-temperature combination as a distinct group. However, this structure does not share information across conditions and is prone to overfitting, especially with limited replication.
 In contrast, the additive model explained substantial variance, particularly for temperature, and identified the largest number of significantly differentially expressed genes. This is supported by the MDS plot, which shows that samples primarily cluster by temperature, with less separation by origin — reinforcing the additive model’s ability to capture the dominant biological signal.
 LRT comparing the interaction model to the additive model revealed that only 977 genes (~0.6%) showed significantly improved fit when including the interaction term. These genes were considered candidates for origin-dependent temperature responses and were extracted for downstream analysis. Based on these results, the additive model was selected for global differential expression analysis.
+
+The likelihood ratio test comparing the additive model with and without length identified 7,046 genes for which body length explained significant variation. Because body length serves as a proxy for developmental stage, length was included as a covariate in all subsequent models.
+Relative to a length-only model, the additive model detected 23,144 genes, including 3,939 not detected by the interaction model, and captured the dominant temperature signal, consistent with the MDS plot showing that samples cluster primarily by temperature with weaker separation by origin. The likelihood ratio test comparing the interaction and additive models identified 977 genes (3.5% of genes retained after independent filtering) for which the interaction term significantly improved model fit. Given the modest global contribution of the interaction term (~6% of variance), the more parsimonious additive model was selected for downstream estimation of overall temperature and origin effects. In subsequent analyses, gene sets were defined by combining additive-model results with the interaction genes identified here (see Tier 1/2 differential expression report), and the interaction model was used for pairwise contrasts within origins and temperatures (see pairwise contrast report).
+Several individuals clustered outside their temperature treatment, most notably both Southern individuals reared at 18 °C, one of which (L1158) clustered with the 12 °C samples. Body size did not account for these positions.
+Family effects were evaluated because one Western male breeder (W435) sired 15 of the 39 individuals and hybrids originated from both cross directions. Including breeders in variance partitioning left the effects of temperature, origin, their interaction and length virtually unchanged. No paternal (W435) effect was detected, whereas a weak, diffuse effect of cross direction was detected, consistent with a modest maternal component.
 
 
 # Session Info
@@ -433,9 +713,34 @@ LRT comparing the interaction model to the additive model revealed that only 977
 sessionInfo()
 ```
 
+```{r save_figures, include=FALSE}
+# MDS plot
+ggsave(
+  "results/sample_clustering/MDS/MDS_plot.png",
+  plot = p_mds, width = 8, height = 6, dpi = 300
+)
 
+# MDS of W435 offspring
+ggsave(
+  "results/sample_clustering/MDS/MDS_W435_offspring.png",
+  plot = p_mds_W435, width = 12, height = 5, dpi = 300
+)
 
+# Sample-to-sample distance heatmap
+png(
+  "results/sample_clustering/model_selection/sample_distance_heatmap.png",
+  width = 2400, height = 2200, res = 300
+)
+grid::grid.newpage()
+grid::grid.draw(heatmap$gtable)
+dev.off()
 
-
-
+# Correlation between breeders and design variables
+png(
+  "results/sample_clustering/model_selection/canCorPairs_breeders.png",
+  width = 2000, height = 1800, res = 300
+)
+plotCorrMatrix(C)
+dev.off()
+```
 

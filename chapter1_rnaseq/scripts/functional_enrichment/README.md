@@ -1,54 +1,48 @@
 # Functional Enrichment
 
-Functional enrichment was performed by integrating differential expression results with ortholog mapping and Gene Ontology (GO) and KEGG pathway databases to characterise the biological processes underlying temperature response, population divergence, and hybrid inheritance.
+This step identifies biological processes and pathways associated with the gene sets defined in the [differential expression analyses](../DE/README.md#gene-set-framework).
 
-This step interprets gene expression patterns by identifying enriched functional categories and pathways across Tier 1, Tier 2, Tier 2b, and Tier 3 gene sets (see [Differential Expression framework](../DE/README.md#gene-set-framework) for definitions).
+Trinity genes are mapped to human orthologs using eggNOG-mapper annotations, and enrichment of GO terms (Biological Process, Molecular Function, Cellular Component) and KEGG pathways is tested with g:Profiler. Custom backgrounds are used: Trinity genes retained after expression filtering in the gene-level DESeq2 models for gene-level sets, and Trinity genes retained in the isoform-level Tier 3 analysis for Tier 3 sets. P-values are corrected for multiple testing (FDR). Gene sets with fewer than 15 orthologs are listed with their annotations instead.
 
 ---
 
-## Overview
+## Gene sets
 
-Functional enrichment is performed for all gene sets derived from differential expression analyses, including:
+Main gene sets:
 
-- Tier 1 (shared temperature response)  
-- Tier 2 (population divergence)  
-- Tier 2b (population-specific temperature response)  
-- Tier 3 (hybrid inheritance categories)  
-- Intersections between tiers  
+- Tier 1, Tier 2 and Tier 2b
+- Interaction genes
+- Tier 3 inheritance categories (South-like, West-like, misexpressed; per temperature and combined)
+- Intersections between Tier 1 or Tier 2b and Tier 3
+- Selected pairwise contrasts (shared and origin-specific temperature responses; South–West divergence at 18°C, including sets robust to the exclusion of L1158)
+
+All 18 pairwise contrasts are additionally analysed as exploratory sets.
 
 ---
 
 ## Inputs
 
-- Gene sets from differential expression:
-  - Tier 1, Tier 2, Tier 2b  
-  - Tier 3 (misexpressed and parent-like categories)  
-  - Tier intersections  
-
-- Functional annotation:
-  - eggNOG annotation table  
-  - Trinity-to-ortholog mapping  
+- Gene sets from the differential expression analyses
+- eggNOG-mapper annotation table
+- Background gene lists
 
 ---
 
 ## Outputs
 
-- Ortholog mapping tables and coverage summaries  
-- GO enrichment results across Biological Process (BP), Molecular Function (MF), and Cellular Component (CC)  
-- KEGG pathway enrichment results  
-- Enrichment summaries across all tiers  
-- Visualisations (GO plots and pathway dotplots)  
+- Ortholog coverage of each gene set
+- GO and KEGG enrichment results for all gene sets
+- Summary of enrichment across gene sets
+- Dotplots of enriched terms
 
 ---
 
 ## Results
 
-Full analysis report (code, plots, and interpretation):  
-
-https://carlotamg.github.io/corkwing_wrasse/chapter1_rnaseq/functional_enrichment.html  
+Full analysis report (code, plots, and interpretation): [Functional Enrichment of Differential Expression Gene Sets](https://carlotamg.github.io/corkwing_wrasse/chapter1_rnaseq/functional_enrichment.html)
 
 ---
 
 ## Environment
 
-Required packages and versions are documented within the analysis report.
+Required packages and versions, including the g:Profiler database version, are documented in the analysis report.

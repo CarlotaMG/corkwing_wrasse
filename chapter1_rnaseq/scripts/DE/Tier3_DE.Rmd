@@ -1,11 +1,12 @@
 ---
 title: "Tier 3 Differential Expression Analysis (Hybrid Inheritance)"
 author: "Carlota Myhre de Gouveia"
-date: "2026-04-24"
+date: "`r format(Sys.Date(), '%Y-%m-%d')`"
 output:
   html_document:
     toc: true
     toc_float: true
+    code_folding: hide
     toc_depth: 3
 ---
 
@@ -172,6 +173,10 @@ dds <- DESeqDataSetFromMatrix(
 # Run DESeq2
 dds <- DESeq(dds)
 
+# DESeq2 size-factor normalised counts
+# (used for hybrid vs parental mean comparisons in the classification)
+norm_counts <- counts(dds, normalized = TRUE)
+
 cat("DESeq2 model fitted for Tier 3 analysis\n")
 ```
 ## Differential Expression for Tier 3 Contrasts
@@ -309,10 +314,10 @@ classify_expression <- function(temp) {
   S_cols <- sample_map[[paste0("S", temp)]]
   W_cols <- sample_map[[paste0("W", temp)]]
   
-  # Compute mean TPM per group
-  meanH <- rowMeans(tpm_matrix[DE$isoform, H_cols, drop = FALSE])
-  meanS <- rowMeans(tpm_matrix[DE$isoform, S_cols, drop = FALSE])
-  meanW <- rowMeans(tpm_matrix[DE$isoform, W_cols, drop = FALSE])
+  # Compute mean normalised counts per group
+  meanH <- rowMeans(norm_counts[DE$isoform, H_cols, drop = FALSE])
+  meanS <- rowMeans(norm_counts[DE$isoform, S_cols, drop = FALSE])
+  meanW <- rowMeans(norm_counts[DE$isoform, W_cols, drop = FALSE])
   
   # DE flags
   DE_HS <- padj_HS < 0.05
@@ -332,7 +337,7 @@ classify_expression <- function(temp) {
   
   # Normal inheritance
   conserved <- notDE_HS & notDE_HW & !DE_SW
-  additive  <- notDE_HS & notDE_HW & H_between
+  additive  <- DE_SW & notDE_HS & notDE_HW & H_between
   
   parent_like_S <- DE_SW & notDE_HS & DE_HW
   parent_like_W <- DE_SW & notDE_HW & DE_HS
@@ -358,7 +363,7 @@ classify_expression <- function(temp) {
   DE$category    <- category
   DE$temperature <- temp
   
-  # Add TPM means so we can analyze "other"
+  # Add group means so we can analyze "other"
   DE$meanH <- meanH
   DE$meanS <- meanS
   DE$meanW <- meanW
@@ -403,9 +408,9 @@ decompose_other <- function(DE) {
   
   H_between <- (meanH > pmin(meanS, meanW)) & (meanH < pmax(meanS, meanW))
   
-  # Subcategories inside "other"
-  only_HS <- DE_HS & !DE_HW
-  only_HW <- DE_HW & !DE_HS
+  # Subcategories inside "other" 
+  only_HS <- DE_HS & !DE_HW & !H_between
+  only_HW <- DE_HW & !DE_HS & !H_between
   only_SW <- DE_SW & !DE_HS & !DE_HW
   discordant <- (DE_HS | DE_HW) & H_between
   
@@ -433,7 +438,7 @@ knitr::kable(other_15, caption = "Decomposition of 'other' isoforms at 15°C")
 knitr::kable(other_18, caption = "Decomposition of 'other' isoforms at 18°C")
 ```
 
-We decomposed the heterogeneous ‘other’ category into interpretable subgroups. Isoforms classified as only_HS or only_HW showed asymmetric divergence, differing from one parent but not the other, but were not considered parent‑like because parental divergence was absent. The only_SW group captured parental divergence without hybrid divergence. Discordant cases represented hybrids positioned between parents yet still significantly diverging from one or both. The majority of isoforms within the "other" category did not meet these definitions and are therefore reported as a residual group, reflecting missing values or heterogeneous patterns that cannot be assigned to a specific inheritance category under our criteria.
+We decomposed the heterogeneous 'other' category into mutually exclusive subgroups. Isoforms classified as only_HS or only_HW showed asymmetric divergence, with hybrid expression differing from one parent but not the other and lying outside the parental range, but were not considered parent-like because parental divergence was absent. The only_SW group captured parental divergence where hybrid expression lay outside the parental range without differing significantly from either parent. Discordant cases represented hybrids positioned between parents yet still significantly diverging from one of them. The majority of isoforms within the "other" category did not meet these definitions and are therefore reported as a residual group, mostly reflecting missing adjusted p-values or heterogeneous patterns that cannot be assigned to a specific inheritance category under our criteria.
 
 ## Summary of expression categories across temperatures
 ```{r summarize_categories}
@@ -443,6 +448,11 @@ summary_table <- DE_all %>%
   pivot_wider(names_from = category, values_from = n, values_fill = 0)
 
 summary_table
+
+# Helper for inline reporting: number of isoforms in a category at a temperature
+cat_n <- function(t, cat) {
+  format(sum(DE_all$temperature == t & DE_all$category == cat), big.mark = ",")
+}
 
 ```
 
@@ -521,9 +531,9 @@ p_categories
 ```
 
 
-The majority of isoforms fall into the conserved and additive categories, showing that hybrid expression is largely consistent with parental regulation or intermediate between parental levels without being differentially expressed from either parent. A substantial fraction also falls into the other category, which reflects asymmetric divergence where the hybrid differs from one parent but not the other, while the parents themselves do not differ. Because parent‑like inheritance requires parental divergence, these isoforms cannot be assigned to parent‑like categories and remain unclassified.
+Most isoforms fell into the conserved category, indicating that hybrid expression did not differ from either parental population. The "other" category mainly contains isoforms that could not be classified because an adjusted p-value was missing for at least one contrast (see the decomposition above); only a small fraction showed asymmetric divergence, where the hybrid differed from one parent but the parents did not differ from each other.
 
-At 12°C, balanced replication (n=5 per origin) meant that DESeq2 produced valid padj values for nearly all isoforms. As a result, our classification function could assign most isoforms cleanly, leading to a large increase in the “conserved” category (86,896) and a much smaller “other” category (3,290). At 15°C and 18°C, however, the lower replication of South origin fish (n=2) limited statistical power in the parental contrast, producing many NA padj values and inflating the “other” category (37,799 and 43,112 isoforms, respectively).
+The size of the "other" category differed strongly between temperatures: `r cat_n(12, "other")` isoforms at 12°C, compared with `r cat_n(15, "other")` at 15°C and `r cat_n(18, "other")` at 18°C. All contrasts were extracted from a single DESeq2 model, but DESeq2's independent filtering chooses a separate mean-count threshold for each contrast and sets the adjusted p-value of isoforms below that threshold to NA. Contrasts involving the Southern groups at 15°C and 18°C (n = 2) had lower power, which led to higher filtering thresholds and therefore many more missing adjusted p-values. At 12°C, where all origins were represented by five individuals, nearly all isoforms received adjusted p-values and could be assigned to a category, resulting in a larger conserved category (`r cat_n(12, "conserved")` isoforms, compared with `r cat_n(15, "conserved")` at 15°C and `r cat_n(18, "conserved")` at 18°C).
 
 ## Visualization: Focus on rare categories
 ```{r plot_rare_categories}
@@ -1010,7 +1020,7 @@ The limited overlaps across temperature treatments show that distinct gene sets 
 
 ### Load Tier 1 and Tier 2b gene sets
 ```{r load_genes_tier_1_2}
-# Tier 1: shared temperature-responsive genes
+# Tier 1: conserved temperature-responsive genes
 tier1_genes <- read.csv(
   "results/functional_enrichment/tier1_shared_temperature_response/tier1_shared_temperature_genes.csv",
   header = TRUE
@@ -1114,6 +1124,8 @@ DT::datatable(
 )
 ```
 
+Of the Tier 1 genes, `r length(tier1_misexpressed)` were misexpressed in hybrids at one or more temperatures, `r length(tier1_parent_like_S)` showed South-like and `r length(tier1_parent_like_W)` West-like inheritance. Of the Tier 2b genes (thermal local adaptation candidates), `r length(tier2b_misexpressed)` was misexpressed, `r length(tier2b_parent_like_S)` showed South-like and `r length(tier2b_parent_like_W)` West-like inheritance. Because parent-like calls at 15°C and 18°C are biased towards West-like inheritance by the small Southern sample size (see robustness analysis below), the parent-like intersections should be interpreted with caution, whereas the misexpressed intersections are robust to Southern sample size.
+
 ```{r save_intersections, echo=FALSE, results='hide'}
 write_csv(tibble(gene_id = tier1_misexpressed),  "results/functional_enrichment/tier_intersections/tier1_tier3_misexpressed.csv")
 write_csv(tibble(gene_id = tier1_parent_like_S), "results/functional_enrichment/tier_intersections/tier1_tier3_parent_like_S.csv")
@@ -1146,17 +1158,63 @@ DT::datatable(
 )
 ```
 
+## Robustness: effect of Southern sample size on inheritance classification
+
+At 15°C and 18°C only two Southern individuals were available. To test whether this reduced sample size alone could bias inheritance classification, the 12°C classification was repeated after removing three of the five Southern individuals reared at 12°C from the full dataset, for all ten possible pairs of retained individuals, using the same model and classification criteria as the main analysis. Because of computational demands, this analysis was run separately (`scripts/DE/downsample_S12_fullmodel.R`), and its results are summarised here.
+
+```{r downsample_S12_results}
+# Load downsampling results (full model, two Southern individuals at 12 °C)
+downsample_summary <- read.csv(
+  "results/DE/tier3_DE/robustness/downsample_S12_fullmodel_summary.csv"
+) %>%
+  mutate(West_like_share = round(100 * West_like / (West_like + South_like), 1))
+
+knitr::kable(
+  downsample_summary,
+  caption = "Inheritance classification at 12 °C with two of five Southern individuals"
+)
+
+# Reference: main analysis at 12 °C (all five Southern individuals)
+reference_12 <- DE_12 %>%
+  summarise(
+    West_like  = sum(category == "parent_like_W"),
+    South_like = sum(category == "parent_like_S")
+  ) %>%
+  mutate(West_like_share = round(100 * West_like / (West_like + South_like), 1))
+
+knitr::kable(reference_12, caption = "Reference: main analysis at 12 °C (five Southern individuals)")
+
+# Range across the ten downsampled runs
+downsample_summary %>%
+  summarise(
+    mean_share  = round(mean(West_like_share), 1),
+    min_share   = min(West_like_share),
+    max_share   = max(West_like_share),
+    min_DE_SW   = min(DE_SW),
+    max_DE_SW   = max(DE_SW),
+    min_misexpr = min(Misexpressed),
+    max_misexpr = max(Misexpressed)
+  ) %>%
+  knitr::kable(caption = "Range across downsampled runs")
+```
+
+With all five Southern individuals, West-like and South-like inheritance were similarly frequent at 12°C (53% West-like among parent-like isoforms). When only two Southern individuals were retained, the West-like share increased to 75–87% (mean 80%), comparable to the values observed at 15°C (84%) and 18°C (83%), where only two Southern individuals were available. The predominance of West-like inheritance at 15°C and 18°C can therefore be reproduced by the reduced Southern sample size alone and cannot be interpreted as evidence for preferential inheritance of Western expression.
+
+In contrast, the number of misexpressed isoforms was similar with two (166–291) and five (277) Southern individuals, indicating that the extent of misexpression was robust to Southern sample size.
+
+Retaining only two Southern individuals increased the number of isoforms differing between Southern and Western fish to 2,111–3,417. Parental divergence at 15°C (1,798 isoforms) fell below this range, whereas divergence at 18°C (5,490 isoforms) clearly exceeded it. At 18°C, South-like inheritance also represented a slightly smaller fraction of parentally divergent isoforms (8%) than in the downsampled runs (10–20%). This is consistent with the additional divergence at 18°C, driven by the distinct expression profiles of the two Southern individuals, being largely not shared by hybrids, which instead showed predominantly additive or West-like expression for these isoforms.
+
 ## Summary
 
-Most classified isoforms fell into the conserved and additive categories, indicating that hybrid expression was generally similar to or intermediate between parental expression levels.
+Most isoforms were classified as conserved at all temperatures, indicating that hybrid expression rarely differed from either parental population. Additive inheritance was rare except at 18°C, where it coincided with a marked increase in parental divergence.
 
-Most misexpressed isoforms in hybrids showed transgressive expression, meaning that hybrid expression lay outside the parental range. Transgressive misexpression is widely regarded as the most extreme departure from parental expression and is frequently associated with regulatory incompatibilities and reduced hybrid fitness.
+Misexpression was uncommon and predominantly transgressive, with hybrid expression lying outside the parental range; within-range misexpression was nearly absent. The number of misexpressed genes remained relatively stable across temperatures, and the limited overlap of misexpressed genes among temperatures indicates that distinct genes were misexpressed at each temperature rather than a fixed set of genes. The downsampling analysis showed that the number of misexpressed isoforms was similar when two (166–291) or five (277) Southern individuals were sampled, indicating that the extent of misexpression was robust to the number of Southern individuals.
 
-The number of misexpressed genes remained relatively stable across temperatures, suggesting that hybrid misexpression is not strongly temperature‑dependent and represents a consistent feature of hybrid gene expression. South‑like inheritance showed a dip at 15°C but was otherwise similar across temperature treatments, while West‑like inheritance increased markedly with temperature, indicating a stronger tendency for hybrids to inherit western population expression under warmer conditions.
+At 12°C, where all origins were represented by five individuals, West-like and South-like inheritance were similarly frequent (53% West-like among parent-like isoforms), providing no evidence for dominance of either parental population. At 15°C and 18°C, parent-like inheritance was strongly biased towards West-like expression (84% and 83%). However, the downsampling analysis showed that a comparable bias (75–87% West-like) arose at 12°C when only two Southern individuals were retained. The predominance of West-like inheritance at 15°C and 18°C can therefore be explained by the reduced Southern sample size alone and should not be interpreted as preferential inheritance of Western expression. South-like inheritance was least frequent at 15°C, coinciding with the lowest number of isoforms differing between parental populations at this temperature.
 
-The limited overlap across temperature treatments suggests that distinct gene sets are involved at each temperature, indicating temperature‑specific regulation rather than a fixed set of misexpressed or parent‑like genes.
+At 18°C, parental divergence exceeded the range produced by the reduced Southern sample size alone, and South-like inheritance represented a slightly smaller fraction of parentally divergent isoforms than in the downsampled runs. This is consistent with the distinct expression profiles of the two Southern individuals at 18°C being largely not shared by hybrids.
 
-Intersections with Tier 1 and Tier 2b identified twenty‑three misexpressed genes from the conserved temperature‑response gene set and a single misexpressed gene from the local adaptation candidate set. West‑like inheritance showed the largest overlap with both Tier 1 and Tier 2b genes, suggesting that many genes associated with thermal responses also exhibit West‑like expression patterns in hybrids.
+Intersections with Tier 1 and Tier 2b identified `r length(tier1_misexpressed)` misexpressed genes among the Tier 1 genes and `r length(tier2b_misexpressed)` misexpressed gene (CD81-like) among the thermal local adaptation candidates (Tier 2b).
 
 
 ## Session Info
