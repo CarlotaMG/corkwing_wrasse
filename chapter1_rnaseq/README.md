@@ -22,18 +22,18 @@ See the [Gene Set Framework](scripts/DE/README.md#gene-set-framework) for defini
 
 ![Chapter 1 analysis workflow](../docs/chapter1_rnaseq/chapter1_workflow.png)
 
-*Overview of the Chapter 1 analysis workflow. Letters correspond to the analysis steps described in the section READMEs.*
+*Overview of the Chapter 1 analysis workflow. Letters correspond to the sections in the table of contents below.*
 
 ---
 
 ## Table of Contents
 
-1. **[Transcriptome Assembly and Quantification](scripts/assembly/README.md)** (including read quality control)  
-2. **[Sample Clustering](scripts/sample_clustering/README.md)**  
-3. **[Differential Expression](scripts/DE/README.md)**  
-4. **[Annotation](scripts/annotation/README.md)**  
-5. **[Functional Enrichment](scripts/functional_enrichment/README.md)**  
-6. **[Expression Trajectories](scripts/expression_trajectories/README.md)**
+- **A. [Transcriptome Assembly and Quantification](scripts/assembly/README.md)** (including read quality control)
+- **B. [Sample Clustering](scripts/sample_clustering/README.md)**
+- **C–E. [Differential Expression](scripts/DE/README.md)**: model assessment (C), differential expression (D) and gene-set derivation (E)
+- **F. [Functional Annotation](scripts/annotation/README.md)**
+- **G. [Functional Enrichment](scripts/functional_enrichment/README.md)**
+- **H. [Expression Trajectories](scripts/expression_trajectories/README.md)**
 
 ### Order of analyses
 
