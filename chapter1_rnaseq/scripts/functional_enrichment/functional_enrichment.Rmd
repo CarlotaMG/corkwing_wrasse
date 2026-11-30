@@ -442,35 +442,56 @@ The complete list of enriched terms for all gene sets, including exploratory set
 
 # Results
 
-All results below refer to enrichment against the custom backgrounds (FDR < 0.05). Exact numbers of enriched terms may vary slightly with the g:Profiler database version (see Session Info).
+All results below refer to enrichment against the custom backgrounds (FDR < 0.05). Gene-set sizes are given as numbers of Trinity genes. Exact numbers of enriched terms may vary slightly with the g:Profiler database version (see Session Info). Results for all gene sets, including the exploratory sets, are summarised in the tables above.
 
 ## 1. Shared temperature response
 
-The temperature-responsive repertoire shared by all three origins and the shared 12→15°C response were dominated by cell-cycle and DNA-replication processes (chromosome segregation, chromosome organization, DNA replication), RNA processing and splicing, and protein turnover (KEGG: spliceosome, proteasome, DNA replication, cell cycle). Warming therefore induced a common programme of cell proliferation, RNA processing and protein turnover in all origins. Tier 1, which requires differential expression in every temperature contrast and excludes interaction genes, showed only a weak signal, with small-molecule and amino-acid metabolic processes and extracellular-vesicle terms at FDR ≈ 0.03–0.05.
+Three gene sets describe temperature responses shared by all origins:
+
+- the **core shared response** (5,479 genes): genes differentially expressed in at least one temperature contrast (15 vs 12°C, 18 vs 12°C or 18 vs 15°C) in each of the three origins;
+- the **shared 15 vs 12°C response** (3,384 genes): genes differentially expressed between 15°C and 12°C in all three origins;
+- **Tier 1** (503 genes): genes differentially expressed in all three temperature contrasts of the additive model, excluding genes with significant origin × temperature interactions.
+
+The core shared response and the shared 15 vs 12°C response were dominated by cell-cycle and DNA-replication processes (chromosome segregation, chromosome organization, DNA replication), RNA processing and splicing, and protein turnover (KEGG: spliceosome, proteasome, DNA replication, cell cycle). Warming therefore induced a common programme of cell proliferation, RNA processing and protein turnover in all origins. Tier 1, the stricter set of genes responding in every temperature contrast, showed only a weak signal, with small-molecule and amino-acid metabolic processes and extracellular-vesicle terms (FDR ≈ 0.01–0.05).
 
 ## 2. Western versus Southern thermal responses
 
-Western-specific temperature responses were characterized by extracellular-matrix organization, collagen fibril organization, cell adhesion and tissue and skeletal development, both during the first warming step (West-only 15 vs 12°C) and between 15°C and 18°C (West 18 vs 15°C; West-only 18 vs 15°C, which gave nearly identical results), where autophagy and integrin signalling were additionally enriched. Western fish therefore continued to remodel extracellular and tissue structure as temperature increased.
+Origin-specific temperature responses were assessed with the following gene sets:
 
-South-only responses during the first warming step were dominated by cytoplasmic translation and ribosomal components. The same signal characterized the set of genes differentially expressed between Southern and Western fish at 18°C that was robust to the exclusion of L1158 (very strong enrichment of cytoplasmic translation, ribosome and structural constituents of the ribosome), as well as Tier 2 genes (constitutive South-West divergence). Differences in translational machinery between Southern and Western fish were therefore recovered independently in three gene sets and were not dependent on L1158. KEGG terms such as "Coronavirus disease – COVID-19" reflect ribosomal proteins in these sets and are not interpreted biologically.
+- **West-only 15 vs 12°C** (3,952 genes) and **South-only 15 vs 12°C** (3,741 genes): genes differentially expressed between 15°C and 12°C in one parental origin but not the other;
+- **West 18 vs 15°C** (4,157 genes) and **West-only 18 vs 15°C** (4,108 genes): genes differentially expressed between 18°C and 15°C in Western fish, and the subset not differentially expressed in Southern fish;
+- **South vs West at 18°C**, using all individuals (4,669 genes) and the subset robust to the exclusion of L1158 (404 genes; differentially expressed with and without L1158);
+- **South 18 vs 15°C** (668 genes; exploratory): the Southern "reversal" genes, strongly influenced by L1158.
 
-In contrast, the full South vs West 18°C set and the Southern 18 vs 15°C "reversal" genes, both strongly influenced by L1158, were dominated by cell-cycle and DNA-replication terms, which were absent from the robust core. This suggests that the 12°C-like profile of L1158 largely reflects a proliferation programme returned to the 12°C state.
+Western-specific temperature responses were characterized by extracellular-matrix organization, collagen fibril organization, cell adhesion and tissue and skeletal development, both during the first warming step (West-only 15 vs 12°C) and between 15°C and 18°C (West 18 vs 15°C and West-only 18 vs 15°C, which gave nearly identical results), where autophagy and integrin signalling were additionally enriched. Western fish therefore continued to remodel extracellular and tissue structure as temperature increased.
 
-## 3. Local thermal adaptation
+South-only responses during the first warming step were dominated by cytoplasmic translation and ribosomal components. The same signal characterized the South vs West 18°C genes robust to the exclusion of L1158 (very strong enrichment of cytoplasmic translation, ribosome and structural constituents of the ribosome) and Tier 2 genes (see below). Differences in translational machinery between Southern and Western fish were therefore recovered independently in three gene sets and were not dependent on L1158. KEGG terms such as "Coronavirus disease – COVID-19" reflect ribosomal proteins in these sets and are not interpreted biologically.
 
-Tier 2b genes (45 genes, 26 orthologs) showed no significant enrichment. Interaction genes were enriched for collagen fibril and extracellular-matrix organization, consistent with the Western-specific response, and for mitotic cell cycle and DNA replication, which likely reflect the influence of L1158 on these gene sets.
+In contrast, the full South vs West 18°C set and the Southern reversal genes, both strongly influenced by L1158, were dominated by cell-cycle and DNA-replication terms, which were absent from the robust set. This suggests that the 12°C-like profile of L1158 largely reflects a proliferation programme returned to the 12°C state.
+
+## 3. Population divergence and local thermal adaptation
+
+- **Tier 2** (1,453 genes): genes differentially expressed between Southern and Western fish in the additive model, excluding interaction genes (constitutive divergence);
+- **Interaction genes** (977 genes): genes with a significant origin × temperature interaction;
+- **Tier 2b** (45 genes, 26 orthologs): genes differentially expressed between Southern and Western fish that also show a significant interaction (temperature-dependent divergence).
+
+Tier 2 was enriched for cytoplasmic translation and ribosomal components (KEGG: ribosome), together with branched-chain amino-acid (valine, leucine and isoleucine) degradation, consistent with constitutive differences in translational machinery between Southern and Western fish. Interaction genes were enriched for collagen fibril and extracellular-matrix organization, consistent with the Western-specific temperature response, and for mitotic cell cycle and DNA replication, which likely reflect the influence of L1158 on this gene set. Tier 2b showed no significant enrichment.
 
 ## 4. Hybrid inheritance
 
-At 12°C, where all origins were represented by five individuals, neither South-like nor West-like genes showed meaningful enrichment (at most one or two cellular-component or KEGG terms), indicating that parent-like inheritance was not concentrated in particular functions. Enrichment of the combined West-like set (cytoskeleton organization, catabolic processes, intracellular transport, extracellular vesicles) should be interpreted with caution because West-like classification is inflated at 15°C and 18°C by the small Southern sample size.
+Hybrid inheritance was tested with genes showing South-like or West-like expression in hybrids at 12°C (392 and 439 genes), where all origins were represented by five individuals, across all temperatures (936 and 3,067 genes), and with their overlaps with Tier 1 (24 South-like and 101 West-like genes).
+
+At 12°C, neither South-like nor West-like genes showed meaningful enrichment (at most one or two cellular-component or KEGG terms), indicating that parent-like inheritance was not concentrated in particular functions. Across all temperatures, West-like genes were enriched for cytoskeleton organization, catabolic processes, intracellular transport and extracellular vesicles, and South-like genes for structural cytoskeletal and cell-projection components. These combined sets should be interpreted with caution, because West-like classification is inflated at 15°C and 18°C by the small Southern sample size. Within Tier 1, South-like genes showed no enrichment, whereas West-like genes were enriched only for extracellular-vesicle components and amino-acid metabolism (KEGG: alanine, aspartate and glutamate metabolism, arginine biosynthesis, biosynthesis of amino acids).
 
 ## 5. Hybrid misexpression
 
-Misexpressed genes showed weak and diffuse enrichment: across temperatures, one biological-process term (actin filament-based movement) together with extracellular-vesicle, nucleotide-binding, motor-protein and amino-acid metabolism terms (cysteine and methionine, histidine). At 15°C, enrichment was limited to a few KEGG pathways (focal adhesion, sulfur metabolism, cysteine and methionine metabolism), and no terms were enriched at 18°C. The 17 misexpressed Tier 1 genes showed only marginal enzyme-activity terms. Together, these results indicate that hybrid misexpression is distributed across diverse functions rather than concentrated in specific pathways.
+Misexpression was tested with genes misexpressed in hybrids at any temperature (727 genes), at each temperature separately (269, 256 and 279 genes at 12, 15 and 18°C), and with their overlaps with Tier 1 (17 genes) and Tier 2b (1 gene, listed rather than tested).
+
+Misexpressed genes showed weak and diffuse enrichment: across temperatures, one biological-process term (actin filament-based movement) together with extracellular-vesicle, nucleotide-binding, motor-protein and amino-acid metabolism terms (cysteine and methionine, histidine). At 12°C, enrichment included a few transport, nucleotide-binding and amino-acid metabolism terms; at 15°C it was limited to a few KEGG pathways (focal adhesion, sulfur metabolism, cysteine and methionine metabolism); and no terms were enriched at 18°C. The 17 misexpressed Tier 1 genes showed only marginal enzyme-activity terms, and the single misexpressed Tier 2b gene corresponded to a CD81-like tetraspanin. Together, these results indicate that hybrid misexpression is distributed across diverse functions rather than concentrated in specific pathways.
 
 ## Summary
 
-Functional enrichment against custom backgrounds identified (i) a shared proliferation, RNA-processing and protein-turnover response to warming in all origins, (ii) continued extracellular-matrix and tissue remodelling in Western fish between 15°C and 18°C, (iii) consistent differences in translational machinery between Southern and Western fish that were robust to the exclusion of L1158, and (iv) diffuse, functionally unspecific hybrid inheritance and misexpression. Cell-cycle signals in gene sets defined by the Southern 18°C individuals largely reflect L1158.
+Functional enrichment against custom backgrounds identified (i) a shared proliferation, RNA-processing and protein-turnover response to warming in all origins, (ii) continued extracellular-matrix and tissue remodelling in Western fish between 15°C and 18°C, (iii) consistent differences in translational machinery between Southern and Western fish that were robust to the exclusion of L1158 and also characterized constitutively divergent (Tier 2) genes, and (iv) diffuse, functionally unspecific hybrid inheritance and misexpression. Cell-cycle signals in gene sets defined by the Southern 18°C individuals largely reflect L1158.
 
 ## Session Info
 ```{r session_info}
