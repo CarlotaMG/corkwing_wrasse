@@ -14,7 +14,7 @@ Because of the dataset size, the peptide FASTA file was split into chunks and pr
 
 1. [Chunking](#1-chunking)
 2. [IPS Execution](#2-ips-execution)
-3. [Extraction](#4-extraction)
+3. [Extraction](#3-extraction)
 
 ---
 
@@ -91,13 +91,13 @@ rm results/annotation/ips/IPS_raw.tsv
 
 ---
 
-## 3. Extract
+## 3. Extraction
 [ips_qc_extract.sh](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/annotation/ips/ips_qc_extract.sh)
 Extracts GO terms and InterPro accession counts from the merged IPS TSV file.
 The script reads the IPS TSV (headerless) and generates two summary tables: GO terms per gene and InterPro accession counts.
 #### Inputs
 - IPS TSV file (e.g., IPS_merged.tsv)
-Outputs
+#### Outputs
 - ips_GO_by_gene.tsv
 - ips_interpro_counts.tsv
 #### Usage

@@ -59,13 +59,13 @@ All scripts are designed to be executed from the `chapter1_rnaseq/` directory, a
 [transdecoder_longorfs.sh](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/annotation/trinotate/transdecoder_longorfs.sh)
 
 Identifies long open reading frames (ORFs) in Trinity-assembled transcripts and links them to gene IDs. The script accepts four arguments: the transcriptome FASTA file, the gene-transcript mapping file, Trinotate's Singularity image, and the output directory.
-##### Inputs
+#### Inputs
 - Trinity transcriptome FASTA file (Trinity-GG.fasta)
 - Gene-to-transcript mapping file (Trinity-GG.fasta.gene_trans_map)
-##### Outputs
+#### Outputs
 - Predicted peptide sequences (longest_orfs.pep)
 - ORF coordinates (longest_orfs.gff3)
-##### Usage
+#### Usage
 ```bash
 bash scripts/annotation/trinotate/transdecoder_longorfs.sh \
 <transcriptome_fasta> \
@@ -73,7 +73,7 @@ bash scripts/annotation/trinotate/transdecoder_longorfs.sh \
 <singularity_image> \
 <output_dir>
 ```
-##### Example
+#### Example
 ```bash
 bash scripts/annotation/trinotate/transdecoder_longorfs.sh \
 results/assembly/trinity/Trinity-GG.fasta \
@@ -88,13 +88,13 @@ results/annotation/trinotate/transdecoder_longorfs
 [blastp.sh](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/annotation/trinotate/blastp.sh)
 
 Runs blastp on predicted peptide sequences against the UniProtKB/Swiss-Prot protein database using a Singularity container. The script takes a peptide FASTA file, a Singularity image, a desired filename for the Swiss-Prot FASTA file, and an output directory. If the UniProtKB/Swiss-Prot FASTA file is missing, the script downloads and decompresses it, then uses it to build a BLAST database with makeblastdb. It subsequently runs blastp to align the peptide sequences against this database.
-##### Inputs
+#### Inputs
 - Predicted peptide sequences (e.g., longest_orfs.pep)
-##### Outputs
+#### Outputs
 - Top 5 hits per query in tabular BLAST format (blastp.outfmt6)
 - Swiss-Prot protein database FASTA file (e.g., uniprot_sprot_2025_10.fasta)
 - BLAST database index files (.pin, .phr, .psq)
-##### Usage
+#### Usage
 ```bash
 bash scripts/annotation/trinotate/blastp.sh \
 <pep_file> \
@@ -102,7 +102,7 @@ bash scripts/annotation/trinotate/blastp.sh \
 <fasta_file> \
 <output_dir>
 ```
-##### Example
+#### Example
 ```bash
 bash scripts/annotation/trinotate/blastp.sh \
 results/annotation/trinotate/transdecoder_longorfs/longest_orfs.pep \
@@ -120,18 +120,17 @@ Pfam domain annotation was performed using HMMER (hmmscan) against the Pfam-A da
 
 Downloads the Pfam-A HMM database if it is not already available and prepares it for HMMER searches by generating the required index files with `hmmpress`.
 
-##### Inputs
+#### Inputs
 - Pfam-A HMM database file
 - Trinotate Singularity image
-##### Outputs
+#### Outputs
 - Pfam-A HMM database
 - HMMER index files (.h3f, .h3i, .h3m, .h3p)
-Downloads the Pfam-A database if necessary and prepares it for searching by generating HMMER index files using hmmpress.
-##### Usage
+#### Usage
 ```bash
 bash pfam_prepare.sh <pfam_hmm> <singularity_image>
 ```
-##### Example
+#### Example
 ```bash
 bash scripts/annotation/trinotate/pfam_prepare.sh \
     resources/pfam/Pfam-A_2025_10.hmm \
@@ -144,17 +143,17 @@ bash scripts/annotation/trinotate/pfam_prepare.sh \
 
 Splits a large peptide FASTA file into smaller chunks (~5,000 sequences each) to enable parallel execution on the HPC.
 
-##### Inputs
+#### Inputs
 - Peptide FASTA file (e.g., longest_orfs.pep)
-##### Outputs
+#### Outputs
 - chunk_000/chunk_000.pep 
 - chunk_001/chunk_001.pep 
 - … one directory per chunk
-##### Usage
+#### Usage
 ```bash
 bash pfam_chunking.sh <pep_file> <output_dir>
 ```
-##### Example
+#### Example
 ```bash
 bash scripts/annotation/trinotate/pfam_chunking.sh \
     results/annotation/trinotate/transdecoder_longorfs/longest_orfs.pep \
@@ -167,16 +166,20 @@ bash scripts/annotation/trinotate/pfam_chunking.sh \
 
 Runs hmmscan on a single peptide FASTA chunk against the Pfam-A database. If node-local scratch storage is available, the Pfam database and associated index files are copied there to improve performance and reduce I/O bottlenecks.
 
-##### Inputs 
+#### Inputs 
 - Peptide FASTA chunk (e.g., chunk_074.pep) 
 - Pfam-A HMM database (e.g., Pfam-A_2025_10.hmm) 
-##### Outputs 
+#### Outputs 
 - Pfam domain table (e.g., chunk_074.domtblout) 
-##### Usage 
+#### Usage 
 ```bash 
-bash pfam_localcopy.sh \ <pep_file> \ <pfam_hmm> \ <output_file> \ <threads>
+bash pfam_localcopy.sh \
+    <pep_file> \
+    <pfam_hmm> \
+    <output_file> \
+    <threads>
 ```
-##### Example(SLURM array job)
+#### Example (SLURM array job)
 ```bash
 # Format array index to match chunk naming
 TASK_ID=$(printf "%03d" "$SLURM_ARRAY_TASK_ID")
@@ -284,7 +287,7 @@ Runs BLASTX on a single transcript FASTA chunk. If node‑local scratch storage 
 ```bash
 bash blastx_localcopy.sh <fasta_chunk> <blast_db> <output_file> <threads>
 ```
-#### Example(SLURM array job)
+#### Example (SLURM array job)
 ```bash
 # Format array index to match chunk naming
 TASK_ID=$(printf "%03d" "$SLURM_ARRAY_TASK_ID")
@@ -310,7 +313,7 @@ cat results/annotation/trinotate/blastx/chunks/*/*.blastx \
 ---
 
 ## 6. SignalP
-SignalP 6.0 was used to predict signal peptides in the translated ORFs. Because SignalP is not included in the Trinotate container due to licensing restrictions, and no SignalP module is available on Saga (Sigma2) cluster, the tool was installed in a dedicated Python virtual environment (see Working Environment section above). The peptide FASTA was processed in chunks using SLURM array jobs, and results were merged into a single Trinotate‑compatible output file.
+SignalP 6.0 was used to predict signal peptides in the translated ORFs. Because SignalP is not included in the Trinotate container due to licensing restrictions, and no SignalP module is available on Saga (Sigma2) cluster, the tool was installed in a dedicated Python virtual environment (see the [Execution environment](#execution-environment) section below). The peptide FASTA was processed in chunks using SLURM array jobs, and results were merged into a single Trinotate‑compatible output file.
 
 [signalp_prepare.sh](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/annotation/trinotate/signalp_prepare.sh)
 
@@ -366,7 +369,7 @@ Runs SignalP 6.0 on a single peptide FASTA chunk inside the SignalP virtual envi
 ```bash
 bash signalp.sh <env_dir> <pep_fasta> <output_dir> <threads>
 ```
-#### Example(SLURM array job)
+#### Example (SLURM array job)
 ```bash
 # List all chunk FASTA files
 CHUNKS=(results/annotation/trinotate/signalp/chunks/chunk_*/chunk_*.pep)
@@ -442,7 +445,7 @@ bash scripts/annotation/trinotate/tmhmm_chunking.sh \
 
 [deeptmhmm_exec.sh](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/annotation/trinotate/deeptmhmm_exec.sh)
 
-Runs DeepTMHMM on a single peptide FASTA chunk using an Apptainer container (see Working Environment section above).
+Runs DeepTMHMM on a single peptide FASTA chunk using an Apptainer container (see the [Execution environment](#execution-environment) section below).
 The script creates a job‑specific directory on node‑local scratch ($LOCALSCRATCH if allocated, otherwise /tmp) and binds this directory into the container for DeepTMHMM’s temporary files and embeddings
 
 #### Inputs
@@ -457,7 +460,7 @@ The script creates a job‑specific directory on node‑local scratch ($LOCALSCR
 ```bash
 bash deeptmhmm_exec.sh <pep_fasta> <output_dir> <image.sif>
 ```
-#### Example(SLURM array job)
+#### Example (SLURM array job)
 ```bash
 # Format array index to match chunk naming
 TASK_ID=$(printf "%03d" "$SLURM_ARRAY_TASK_ID")
@@ -501,15 +504,15 @@ bash scripts/annotation/trinotate/clean_deeptmhmm.sh \
     results/annotation/trinotate/tmhmm/tmhmm_clean.gff3
 ```
 
-> **Note:** DeepTMHMM output is not compatible with the TMHMM 2.0 format expected by Trinotate, so it cannot be loaded directly into the Trinotate database. A cleaned GFF3 file was generated with the intention of integrating DeepTMHMM predictions into the final Trinotate report, but this integration did not succeed. The DeepTMHMM predictions will instead be incorporated after Trinotate’s report generation during the downstream analysis stage.
+> **Note:** DeepTMHMM output is not compatible with the TMHMM 2.0 format expected by Trinotate, so it cannot be loaded directly into the Trinotate database. A cleaned GFF3 file was generated and `trinotate_load.sh` includes a step to load it into the Trinotate database, but the predictions were not retained in the final Trinotate report. DeepTMHMM predictions were therefore added after report generation, during the annotation integration in R (see the [Annotation README](../README.md#3-annotation-comparison-and-integration)).
 
 ---
 
 ## 8. Trinotate Integration
 [trinotate_load.sh](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/annotation/trinotate/trinotate_load.sh)
 
-Loads all functional‑annotation evidence into a unified Trinotate SQLite database and generates the main Trinotate annotation report. This script integrates all upstream results (TransDecoder, BLASTP, BLASTX, Pfam, SignalP, DeepTMHMM) into the database and runs entirely inside the Trinotate Singularity container. It performs database initialization, evidence loading, dynamic report‑flag detection, and report generation.
-This script assumes that the manually required Trinotate data resources (EggNOG and Rfam) have already been prepared in data_dir, as described in the Working Environment section.
+Loads all functional‑annotation evidence into a unified Trinotate SQLite database and generates the main Trinotate annotation report. This script integrates the upstream results (TransDecoder, BLASTP, BLASTX, Pfam and SignalP; see the DeepTMHMM note above) into the database and runs entirely inside the Trinotate Singularity container. It performs database initialization, evidence loading, dynamic report‑flag detection, and report generation.
+This script assumes that the manually required Trinotate data resources (eggNOG and Rfam) have already been prepared in data_dir, as described in the [Execution environment](#execution-environment) section.
 #### Inputs
 - Trinotate Singularity image (trinotate.v4.0.2.simg)
 - Gene‑to‑transcript mapping file (Trinity-GG.fasta.gene_trans_map)
@@ -519,7 +522,7 @@ This script assumes that the manually required Trinotate data resources (EggNOG 
 - BLASTX results (merged.blastx)
 - Pfam domain table (pfam_merged.domtblout)
 - SignalP predictions (signalp_merged.prediction_results.txt)
-- DeepTMHMM predictions (tmhmm_clean.gff3)
+- DeepTMHMM predictions (tmhmm_clean.gff3; not retained in the final report, see note in Step 7)
 #### Outputs
 - Trinotate SQLite database (Trinotate.sqlite)
 - Final annotation report (trinotate_annotation_report.xls)
@@ -645,12 +648,12 @@ This includes:
 - pfam2go mapping file
 - Trinotate boilerplate SQLite database
 
-Two additional resources — EggNOG v5 annotation table and Rfam covariance models —
+Two additional resources — eggNOG v5 annotation table and Rfam covariance models —
 had to be manually downloaded into the same directory, as they are not bundled with the Trinotate container:
 ```bash
 cd "$DATA_DIR"
 
-# EggNOG v5 annotation table
+# eggNOG v5 annotation table
 if [[ ! -s "e5.og_annotations.tsv.gz" ]]; then
     wget -O e5.og_annotations.tsv \
         "http://eggnog5.embl.de/download/eggnog_5.0/e5.og_annotations.tsv"
@@ -666,9 +669,9 @@ if [[ ! -s "Rfam.cm" ]]; then
     cmpress Rfam.cm
 fi
 ```
-In addition, two small adjustments were required during the final Trinotate loading and report‑generation step to ensure that the EggNOG annotation file was accessible in the working directory and that the SQLite database was correctly initialised:
+In addition, two small adjustments were required during the final Trinotate loading and report‑generation step to ensure that the eggNOG annotation file was accessible in the working directory and that the SQLite database was correctly initialised:
 ```bash
-# Ensure EggNOG annotation file is visible in the Trinotate working directory
+# Ensure eggNOG annotation file is visible in the Trinotate working directory
 cd "$OUT_DIR"
 ln -sf ../trinotate_data/e5.og_annotations.tsv.gz NOG.annotations.tsv.gz
 

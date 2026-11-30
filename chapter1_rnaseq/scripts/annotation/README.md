@@ -1,6 +1,6 @@
 # Annotation
 
-This section describes the functional annotation workflow applied to the Trinity-assembled transcriptome. Multiple complementary approaches were used for functional annotation, combining transcript-level annotation (EggNOG-mapper, InterProScan, and Trinotate) with genome-based annotation integrated via transcriptome–genome intersection.
+This section describes the functional annotation workflow applied to the Trinity-assembled transcriptome. Multiple complementary approaches were used for functional annotation, combining transcript-level annotation (eggNOG-mapper, InterProScan, and Trinotate) with genome-based annotation integrated via transcriptome–genome intersection.
 The workflow integrates these sources through comparison and merging to produce a unified annotation dataset for downstream analyses and consists of three main components:
 
 1. Genome-based annotation  
@@ -30,7 +30,7 @@ https://doi.org/XXXXX
 Functional annotation of the Trinity transcriptome was performed using three complementary pipelines:
 
 - [Trinotate](https://github.com/CarlotaMG/corkwing_wrasse/tree/main/chapter1_rnaseq/scripts/annotation/trinotate)
-- [EggNOG‑mapper](https://github.com/CarlotaMG/corkwing_wrasse/tree/main/chapter1_rnaseq/scripts/annotation/eggnog)
+- [eggNOG‑mapper](https://github.com/CarlotaMG/corkwing_wrasse/tree/main/chapter1_rnaseq/scripts/annotation/eggnog)
 - [InterProScan](https://github.com/CarlotaMG/corkwing_wrasse/tree/main/chapter1_rnaseq/scripts/annotation/ips)
 
 Each pipeline was executed independently and provides distinct sources of functional annotation (homology, protein domains, orthology, and structural features). The results from all pipelines are integrated downstream into a unified annotation framework.
@@ -39,7 +39,7 @@ Each pipeline was executed independently and provides distinct sources of functi
 
 ## 3. Annotation Comparison and Integration
 
-Annotation outputs from EggNOG, InterProScan (IPS), Trinotate, and genome-based annotation were compared and integrated into a unified gene-level annotation table for the Trinity transcriptome.
+Annotation outputs from eggNOG-mapper, InterProScan (IPS), Trinotate, and genome-based annotation were compared and integrated into a unified gene-level annotation table for the Trinity transcriptome.
 
 The following was performed:
 
@@ -53,7 +53,7 @@ The following was performed:
 
 ### Inputs
 
-- EggNOG annotation outputs  
+- eggNOG-mapper annotation outputs  
 - InterProScan (IPS) outputs  
 - Trinotate report (including SignalP and DeepTMHMM integration)  
 - Genome-based annotation  

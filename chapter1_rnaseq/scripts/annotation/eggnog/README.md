@@ -1,19 +1,19 @@
-# EggNOG Annotation
+# eggNOG-mapper Annotation
 
 ## Overview
 
-Functional annotation of the Trinity-assembled transcriptome was performed using multiple complementary approaches, including EggNOG-mapper.
+Functional annotation of the Trinity-assembled transcriptome was performed using multiple complementary approaches, including eggNOG-mapper.
 
-EggNOG provides orthology-based functional annotation, assigning genes to orthologous groups and predicting functional categories, pathways, and Gene Ontology (GO) terms based on evolutionary relationships.
+eggNOG provides orthology-based functional annotation, assigning genes to orthologous groups and predicting functional categories, pathways, and Gene Ontology (GO) terms based on evolutionary relationships.
 
-This document provides script-level documentation for running EggNOG-mapper on the Trinity transcriptome in a modular and reproducible manner.
+This document provides script-level documentation for running eggNOG-mapper on the Trinity transcriptome in a modular and reproducible manner.
 
 ---
 
 ## Workflow
 
 1. [Preparation](#1-preparation)
-2. [EggNOG Annotation](#2-eggnog-annotation)
+2. [eggNOG-mapper Annotation](#2-eggnog-mapper-annotation)
 3. [Post-processing and Extraction](#3-post-processing-and-extraction)
 
 The execution environment used to run these steps is described in the [Execution Environment](#execution-environment) section.
@@ -46,7 +46,7 @@ bash scripts/annotation/eggnog/eggnog_prepare.sh \
 
 ---
 
-## 2. EggNOG Annotation
+## 2. eggNOG-mapper Annotation
 [eggnog_run.sh](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/annotation/eggnog/eggnog_run.sh)
 
 Runs eggNOG‑mapper on a peptide FASTA file using Apptainer.
@@ -112,7 +112,7 @@ bash scripts/annotation/eggnog/eggnog_qc_extract.sh \
 
 ## Execution Environment
 
-#### EggNOG‑mapper environment
+#### eggNOG‑mapper environment
 eggNOG‑mapper is run inside an Apptainer container and requires the full eggNOG v5.0.2 database.
 
 Container:

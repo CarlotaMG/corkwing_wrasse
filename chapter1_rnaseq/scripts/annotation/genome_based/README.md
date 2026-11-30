@@ -8,15 +8,13 @@ The Trinity transcriptome was first aligned to the reference genome to obtain ge
 
 ## Workflow
 
-### 1. Transcriptome Alignment to Genome
-
-### 2. Intersection with Genome Annotation
-
-### 3. Coverage-Based Summarisation
+1. [Transcriptome Alignment to Genome](#1-transcriptome-alignment-to-genome)
+2. [Intersection with Genome Annotation](#2-intersection-with-genome-annotation)
+3. [Coverage-Based Summarisation](#3-coverage-based-summarisation)
 
 ---
 
-### 1. Transcriptome Alignment to Genome
+## 1. Transcriptome Alignment to Genome
 
 [align_transcriptome.sh](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/annotation/genome_based/align_transcriptome.sh)
 
@@ -67,7 +65,7 @@ Prior to intersection, sequence identifiers in the BAM file are simplified to ma
 - Genome annotation file (GFF)
 
 #### Outputs
-- Intersected features in BED format (transcriptome_annotation_intersection.bed.gz)
+- Intersected features in BED format (transcriptome_annotation_intersection.bed.gz; decompress with `gunzip` before the summarisation step)
 
 #### Usage
 ```bash
@@ -86,7 +84,7 @@ results/annotation/genome_based/intersection
 
 ---
 
-### 3. Coverage-Based Summarisation
+## 3. Coverage-Based Summarisation
 
 [summarise_annotation_coverage.sh](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/annotation/genome_based/summarise_annotation_coverage.sh)
 

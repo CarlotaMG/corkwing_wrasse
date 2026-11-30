@@ -121,7 +121,7 @@ results/assembly/preprocessing/multiQC/trimmed
 [trimming.sh](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/assembly/preprocessing/trimming.sh)
 
 Trims paired-end RNA-seq reads using Trimmomatic.
-This script takes five arguments: a forward reads FASTQ file, a reverse reads FASTQ file, an adapter file, an output directory, and a thread count. It is designed to be modular and is typically called within a SLURM array job to process multiple samples in parallel.
+This script takes five arguments: a forward reads FASTQ file, a reverse reads FASTQ file, an output directory, an adapter file, and a thread count. It is designed to be modular and is typically called within a SLURM array job to process multiple samples in parallel.
 
 #### Inputs
 - Paired-end FASTQ files (*_R1.fastq.gz, *_R2.fastq.gz)
@@ -202,7 +202,8 @@ bash scripts/assembly/mapping/mapping.sh <index_dir> <trimmed_dir> <output_dir>
 #### Example
 ```bash
 bash scripts/assembly/mapping/mapping.sh \
-results/assembly/mapping/indexing data/trimmed_fastq \
+results/assembly/mapping/indexing \
+data/trimmed_fastq \
 results/assembly/mapping
 ```
 ⸺
@@ -247,7 +248,8 @@ bash scripts/assembly/trinity/trinity_run.sh <bam_file> <singularity_image> <out
 ```bash
 bash scripts/assembly/trinity/trinity_run.sh \
 results/assembly/mapping/combined_for_assembly.bam \
-resources/trinityrnaseq_latest.sif results/assembly/trinity
+resources/trinityrnaseq_latest.sif \
+results/assembly/trinity
 ```
 > **Note:** Trinity was run in genome-guided mode with --genome_guided_max_intron 20000.
 The Butterfly stage (--bflyHeapSpaceMax 10G) uses 10 GB per thread, multiplied by 16 threads (--bflyCPU 16), totaling 160 GB — consistent with the overall memory setting (--max_memory 160G).
@@ -284,7 +286,7 @@ results/assembly/post_assembly/stats/trinity_stats.txt
 
 [busco_stats.sh](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/assembly/post_assembly/stats/busco_stats.sh)
 
-Assesses the completeness of the Trinity-assembled transcriptome using BUSCO. The script accepts three arguments: the input FASTA file, the name of a BUSCO lineage dataset, the output directory, and optionally the number of threads.
+Assesses the completeness of the Trinity-assembled transcriptome using BUSCO. The script accepts three arguments and an optional fourth: the input FASTA file, the name of a BUSCO lineage dataset, the output directory, and optionally the number of threads.
 
 #### Inputs
 - Trinity-assembled transcriptome (Trinity-GG.fasta)
@@ -345,7 +347,7 @@ bash scripts/assembly/post_assembly/quantification/estimate_abundance.sh \
 "$R1_FILE" \
 "$R2_FILE" \
 results/assembly/trinity/Trinity-GG.fasta \
-resources/containers/trinityrnaseq_latest.sif \
+resources/trinityrnaseq_latest.sif \
 results/assembly/trinity/abundance_estimation \
 $SLURM_CPUS_PER_TASK
 ```
@@ -374,7 +376,7 @@ bash scripts/assembly/post_assembly/quantification/compile_abundance.sh \
 bash scripts/assembly/post_assembly/quantification/compile_abundance.sh \
 results/assembly/trinity/abundance_estimation \
 results/assembly/trinity/Trinity-GG.fasta.gene_trans_map \
-resources/containers/trinityrnaseq_latest.sif \
+resources/trinityrnaseq_latest.sif \
 results/assembly/trinity/abundance_estimation/compiled_abundance
 ```
 ⸺
@@ -398,7 +400,7 @@ bash scripts/assembly/post_assembly/quantification/cumulative_counts.sh \
 ```bash
 bash scripts/assembly/post_assembly/quantification/cumulative_counts.sh \
 results/assembly/trinity/abundance_estimation \
-trinityrnaseq_latest.sif \
+resources/trinityrnaseq_latest.sif \
 results/assembly/trinity/abundance_estimation/cumulative_counts
 ```
 

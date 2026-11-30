@@ -60,7 +60,7 @@ chapter1_rnaseq/
 │
 ├── results/                  # Outputs generated across analysis stages
 │   ├── assembly/             # Transcriptome assembly and quantification outputs
-│   ├── annotation/           # Functional annotation outputs (Trinotate, EggNOG, etc.)
+│   ├── annotation/           # Functional annotation outputs (Trinotate, eggNOG-mapper, etc.)
 │   ├── DE/                   # Differential expression results (tables and visualizations)
 │   ├── sample_clustering/    # PCA and clustering results (plots and distance metrics)
 │   ├── functional_enrichment/ # Functional enrichment results (tables and visualizations)
@@ -68,7 +68,7 @@ chapter1_rnaseq/
 │
 ├── scripts/                  # Modular analysis workflows
 │   ├── assembly/             # Transcriptome assembly
-│   ├── annotation/           # Functional annotation (Trinotate, EggNOG, etc.)
+│   ├── annotation/           # Functional annotation (Trinotate, eggNOG-mapper, etc.)
 │   ├── DE/                   # Differential expression analysis
 │   ├── sample_clustering/    # PCA analysis
 │   ├── functional_enrichment/ # Functional enrichment
