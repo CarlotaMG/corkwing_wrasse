@@ -92,6 +92,8 @@ Summarises transcript–annotation overlaps by computing the proportion of each 
 
 Annotation metadata (e.g. transcript ID, gene ID, GO terms, and database cross-references) are extracted from the GFF attributes and reported alongside coverage values.
 
+> **Note (7 December 2026):** an earlier version of this script recorded the best coverage per transcript but took the annotation metadata (gene ID, GO terms, Dbxref, UniProt ID) from the last overlapping mRNA line. For the 11% of transcripts that overlap mRNA models of more than one gene, the assigned gene therefore differed from the best-overlapping one. The script now keeps the metadata of the best-overlapping model; coverage values are unchanged. [check_best_overlap_gene.sh](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/annotation/genome_based/check_best_overlap_gene.sh) reports how many transcripts are affected for a given intersection file.
+
 #### Inputs
 - Intersected BED file from transcriptome–annotation overlap
 

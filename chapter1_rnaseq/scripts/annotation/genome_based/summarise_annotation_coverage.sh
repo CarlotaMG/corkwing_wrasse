@@ -31,21 +31,26 @@ BEGIN {
 
         coverage_pct = (overlap_len / trinity_len) * 100
 
+        # Keep the coverage AND the annotation of the best-overlapping mRNA model.
+        # (Before 7 Dec 2026 the annotation fields were taken from the last
+        # overlapping mRNA line, which differed from the best-overlapping model
+        # for transcripts overlapping mRNA models of more than one gene.)
         if (coverage_pct > best_cov[trinity_id]) {
             best_cov[trinity_id] = coverage_pct
+
+            delete id_arr; delete parent_arr; delete go_arr; delete dbxref_arr; delete uniprot_arr
+            match($21, /ID=([^;]+)/, id_arr)
+            match($21, /Parent=([^;]+)/, parent_arr)
+            match($21, /Ontology_term=([^;]+)/, go_arr)
+            match($21, /Dbxref=([^;]+)/, dbxref_arr)
+            match($21, /uniprot_id=([^;]+)/, uniprot_arr)
+
+            transcript_id[trinity_id] = id_arr[1]
+            gene_id[trinity_id] = parent_arr[1]
+            go_terms[trinity_id] = go_arr[1]
+            dbxref[trinity_id] = dbxref_arr[1]
+            uniprot[trinity_id] = uniprot_arr[1]
         }
-
-        match($21, /ID=([^;]+)/, id_arr)
-        match($21, /Parent=([^;]+)/, parent_arr)
-        match($21, /Ontology_term=([^;]+)/, go_arr)
-        match($21, /Dbxref=([^;]+)/, dbxref_arr)
-        match($21, /uniprot_id=([^;]+)/, uniprot_arr)
-
-        transcript_id[trinity_id] = id_arr[1]
-        gene_id[trinity_id] = parent_arr[1]
-        go_terms[trinity_id] = go_arr[1]
-        dbxref[trinity_id] = dbxref_arr[1]
-        uniprot[trinity_id] = uniprot_arr[1]
     }
 }
 END {
