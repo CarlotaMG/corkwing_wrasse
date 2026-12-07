@@ -88,11 +88,11 @@ results/annotation/genome_based/intersection
 
 [summarise_annotation_coverage.sh](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/annotation/genome_based/summarise_annotation_coverage.sh)
 
-Summarises transcript–annotation overlaps by computing the proportion of each Trinity transcript covered by annotated mRNA features. For each transcript, the best matching annotation (highest coverage) is retained.
+Summarises transcript–annotation overlaps. Only mRNA models whose exons are overlapped by the aligned bases of a Trinity transcript are considered, so transcripts lying entirely within introns (e.g. pre-mRNA fragments) are not assigned to the host gene. For these models, coverage is the percentage of the genomic span of the aligned transcript that lies within the mRNA model. For each transcript, the best matching annotation (highest coverage) is retained.
 
 Annotation metadata (e.g. transcript ID, gene ID, GO terms, and database cross-references) are extracted from the GFF attributes and reported alongside coverage values.
 
-> **Note (7 December 2026):** an earlier version of this script recorded the best coverage per transcript but took the annotation metadata (gene ID, GO terms, Dbxref, UniProt ID) from the last overlapping mRNA line. For the 11% of transcripts that overlap mRNA models of more than one gene, the assigned gene therefore differed from the best-overlapping one. The script now keeps the metadata of the best-overlapping model; coverage values are unchanged. [check_best_overlap_gene.sh](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/annotation/genome_based/check_best_overlap_gene.sh) reports how many transcripts are affected for a given intersection file.
+> **Note (7 December 2026):** two problems in an earlier version of this script were fixed. (1) Coverage was computed from the genomic spans of the transcript and the mRNA model, both including introns, without requiring overlap with exons, so transcripts lying within introns were assigned to the host gene (about 114,000 Trinity genes). (2) The gene ID, GO terms, Dbxref and UniProt ID were taken from the last overlapping mRNA line instead of the best-overlapping model (11% of transcripts). [check_best_overlap_gene.sh](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/annotation/genome_based/check_best_overlap_gene.sh) reports how many transcripts were affected by problem (2) for a given intersection file.
 
 #### Inputs
 - Intersected BED file from transcriptome–annotation overlap
