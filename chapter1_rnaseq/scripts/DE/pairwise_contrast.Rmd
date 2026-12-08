@@ -1885,22 +1885,24 @@ write_csv(
 
 Summary of Trinity genes and collapsed genome loci across all DE contrasts and candidate gene sets.
 
-`mapped_genes` represents the number of Trinity genes in each set with a best-matching annotated genome locus.
+`mapped_genes` represents the number of Trinity genes in each set with a best-matching annotated genome locus, i.e. with at least one transcript whose aligned bases overlap an exon of a genome-annotated mRNA model.
 
 `loci_all` represents the number of unique annotated genome loci associated with the Trinity genes in each set after collapsing multiple Trinity transcripts mapping to the same genome gene.
 
-`loci_cov_40` represents the number of unique genome loci associated with Trinity transcripts for which the best-matching annotated genome mRNA feature covers at least 40% of the Trinity transcript length.
+`loci_cov_40` represents the number of unique genome loci associated with Trinity transcripts for which at least 40% of the genomic span of the aligned transcript lies within the best-matching annotated genome mRNA model.
 
-`loci_cov_70` represents the number of unique genome loci associated with Trinity transcripts for which the best-matching annotated genome mRNA feature covers at least 70% of the Trinity transcript length.
+`loci_cov_70` represents the number of unique genome loci associated with Trinity transcripts for which at least 70% of the genomic span of the aligned transcript lies within the best-matching annotated genome mRNA model.
 
 Coverage is calculated as:
 
-coverage (%) = overlap between annotated genome mRNA and Trinity transcript / Trinity transcript length × 100
+coverage (%) = overlap between the genomic span of the aligned Trinity transcript and the annotated genome mRNA model / genomic span of the aligned Trinity transcript × 100
+
+Only mRNA models whose exons are overlapped by the aligned bases of the transcript are considered, so transcripts lying entirely within introns are not assigned to a genome locus. The genome mRNA models contain coding sequence only (no UTRs).
 
 For each Trinity transcript, only the best-matching annotated genome mRNA feature (highest coverage) is retained prior to collapsing transcripts to unique genome loci.
 
-### Sensitivity of the South vs West contrast at 18°C to L1158
-One of the two Southern 18°C individuals (L1158) has a 12°C-like expression profile (see expression trajectories report). To identify South-West differences at 18°C that do not depend on this individual, the interaction model was refitted without L1158, and genes differentially expressed between Southern and Western fish at 18°C both with and without L1158 were retained as a robust core set.
+### Sensitivity of the Southern 18°C contrasts to L1158
+One of the two Southern 18°C individuals (L1158) has a 12°C-like expression profile (see expression trajectories report). To identify differences between Southern fish and the other origins at 18°C that do not depend on this individual, the interaction model was refitted without L1158, and genes differentially expressed between Southern and Western fish, and between Southern and Hybrid fish, at 18°C both with and without L1158 were retained as robust core sets.
 
 ```{r SW18_sensitivity_L1158}
 # Refit the interaction model without L1158
@@ -1924,6 +1926,17 @@ SW18_no1158 <- get_sig_genes(res_S_vs_W_18_no1158)
 # Robust core: DE at 18 °C with and without L1158
 SW18_robust <- intersect(SW18, SW18_no1158)
 
+# Southern vs Hybrid at 18 °C without L1158
+res_S_vs_H_18_no1158 <- results(
+  dds_no1158,
+  contrast = list(
+    c("origin_S_vs_W", "originS.temperature18"),
+    c("origin_H_vs_W", "originH.temperature18")
+  )
+)
+SH18_no1158 <- get_sig_genes(res_S_vs_H_18_no1158)
+SH18_robust <- intersect(SH18, SH18_no1158)
+
 # Southern 18 vs 15 °C without L1158 (L1126 only), for comparison
 res_S18_vs_S15_no1158 <- results(
   dds_no1158,
@@ -1940,11 +1953,15 @@ knitr::kable(
       "S vs W 18°C, all individuals",
       "S vs W 18°C, without L1158",
       "S vs W 18°C, robust core (both)",
+      "S vs H 18°C, all individuals",
+      "S vs H 18°C, without L1158",
+      "S vs H 18°C, robust core (both)",
       "S 18 vs 15°C, all individuals",
       "S 18 vs 15°C, without L1158"
     ),
     Genes = c(
       length(SW18), length(SW18_no1158), length(SW18_robust),
+      length(SH18), length(SH18_no1158), length(SH18_robust),
       length(S1815), length(S1815_no1158)
     )
   ),
@@ -1953,6 +1970,8 @@ knitr::kable(
 ```
 
 `r length(SW18_robust)` of the `r length(SW18)` genes differentially expressed between Southern and Western fish at 18°C (`r round(100 * length(SW18_robust) / length(SW18), 1)`%) were also detected when L1158 was excluded. Without L1158, `r length(S1815_no1158)` genes differed between the Southern 18°C individual (L1126) and the Southern 15°C fish, compared with `r length(S1815)` when both Southern 18°C individuals were included, consistent with the reversal toward the 12°C state being driven by L1158. Because the analysis without L1158 relies on a single Southern 18°C individual, its statistical power is lower, and the number of genes detected without L1158 is a conservative estimate. Even so, more genes differed between Southern and Western fish at 18°C without L1158 (`r length(SW18_no1158)` genes, one Southern individual) than at 12°C (`r length(SW12)` genes, five Southern individuals) or 15°C (`r length(SW15)` genes, two Southern individuals), indicating that South-West divergence increases at 18°C independently of L1158, although its magnitude is much smaller than suggested by the analysis including L1158.
+
+For the Southern versus Hybrid contrast at 18°C, `r length(SH18_robust)` of the `r length(SH18)` differentially expressed genes (`r round(100 * length(SH18_robust) / length(SH18), 1)`%) were also detected without L1158 (`r length(SH18_no1158)` genes without L1158, compared with `r length(SH12)` at 12°C and `r length(SH15)` at 15°C).
 
 ### Save DE gene sets for functional enrichment
 ```{r save_de_gene_sets}
@@ -2103,7 +2122,11 @@ extra_sets <- list(
 
   # South vs West at 18 °C, robust to L1158
   S_vs_W_18_robust            = SW18_robust,
-  S_vs_W_18_no1158            = SW18_no1158
+  S_vs_W_18_no1158            = SW18_no1158,
+
+  # South vs Hybrid at 18 °C, robust to L1158
+  S_vs_H_18_robust            = SH18_robust,
+  S_vs_H_18_no1158            = SH18_no1158
 )
 
 for (nm in names(extra_sets)) {
@@ -2144,6 +2167,37 @@ Despite pronounced origin-specific responses, a core set of 5,479 genes was temp
 Population divergence was strongly temperature dependent. Relatively few genes differed among origins at 12°C and 15°C, whereas divergence increased dramatically at 18°C. The strongest divergence occurred between Southern and Western fish, followed by Southern and Hybrid fish, while Western and Hybrid fish remained comparatively similar across all temperatures. The extensive overlap between the Southern versus Western and Southern versus Hybrid contrasts at 18°C further indicates that many of the genes differentiating hybrids from Southern fish are the same genes that differentiate the two parental populations. These results indicate that population divergence at elevated temperature is concentrated in contrasts involving Southern fish, whereas Western and Hybrid fish remain comparatively similar. Its magnitude is inflated by the 12°C-like profile of one Southern 18°C individual (L1158), but the expression trajectory analyses indicate that South-West divergence also increases at 18°C when only the other Southern individual is considered.
 
 Consistent with this pattern, local thermal adaptation candidates were concentrated almost exclusively in contrasts involving Southern fish at 18°C. Forty-two of 45 candidates were detected in the Southern versus Western contrast and 37 of 45 were detected in the Southern versus Hybrid contrast, whereas none were detected in the Western versus Hybrid comparison. Hybrid expression of these candidates therefore resembled that of Western fish. Because Tier 2b genes were defined by origin-specific responses that are concentrated in the two Southern 18°C individuals, and because West-like inheritance is overestimated when only two Southern individuals are available (see Tier 3 report), this should not be interpreted as preferential inheritance of Western expression.
+
+## Save full results for the manuscript MA figures
+
+Full DESeq2 results (all genes) of the 18 pairwise contrasts, used by `figure_pairwise_MA.R`.
+
+```{r save_full_results}
+save_full <- function(res, dir, name) {
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  out <- as.data.frame(res) %>%
+    tibble::rownames_to_column("gene_id") %>%
+    dplyr::select(gene_id, baseMean, log2FoldChange, lfcSE, pvalue, padj)
+  readr::write_csv(out, file.path(dir, paste0(name, ".csv")))
+}
+
+temp_dir   <- "results/DE/temperature_contrast_interaction_model/full_results"
+origin_dir <- "results/DE/origin_contrast_interaction_model/full_results"
+
+for (o in c("W", "S", "H")) {
+  for (ct in c("15_vs_12", "18_vs_12", "18_vs_15")) {
+    a <- sub("_vs_.*", "", ct); b <- sub(".*_vs_", "", ct)
+    name <- paste0(o, a, "_vs_", o, b)
+    save_full(get(paste0("res_", name)), temp_dir, name)
+  }
+}
+for (ct in c("S_vs_W", "H_vs_W", "S_vs_H")) {
+  for (t in c(12, 15, 18)) {
+    name <- paste0(ct, "_", t)
+    save_full(get(paste0("res_", name)), origin_dir, name)
+  }
+}
+```
 
 ## Session Info
 ```{r session_info} 

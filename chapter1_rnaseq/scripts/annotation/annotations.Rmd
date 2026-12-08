@@ -902,8 +902,21 @@ kable(
 )
 ```
 
-The overlap analysis reveals several distinct categories of transcriptome genes. The largest group, comprising over 140,000 genes, are mapped by genome annotation with functional evidence (GO or UniProt) but not recovered by EggNOG, InterProScan, or Trinotate.  The second largest group, around 73,000 genes, remain completely unannotated. Such a fraction is typical in de novo transcriptome assemblies and may represent non‑coding RNAs, assembly artifacts, or genuinely novel genes absent from current databases.
-At the other end of the spectrum, approximately 25,000 genes are supported by all annotation sources. This intersection defines the most robust evidence set and provides the highest confidence for downstream biological interpretation. A further 373 genes are annotated by the functional pipelines but lack genome support, underscoring the complementary role of homology and domain searches in recovering genes missed by structural annotation. Smaller subsets, ranging from a few hundred to several thousand, reflect unique contributions of individual pipelines, such as Trinotate‑only annotations or EggNOG/InterProScan overlaps.
+```{r intersection_text_values, include=FALSE}
+fmt <- function(x) format(x, big.mark = ",", scientific = FALSE)
+n_intersection <- function(e, i, t, g) {
+  v <- transcript_intersections$count[
+    transcript_intersections$has_eggnog == e & transcript_intersections$has_ips == i &
+    transcript_intersections$has_trinotate == t & transcript_intersections$has_genome == g]
+  if (length(v) == 0) 0 else v
+}
+n_none                <- n_intersection(FALSE, FALSE, FALSE, FALSE)
+n_genome_only         <- n_intersection(FALSE, FALSE, FALSE, TRUE)
+n_all                 <- n_intersection(TRUE,  TRUE,  TRUE,  TRUE)
+n_pipelines_no_genome <- n_intersection(TRUE,  TRUE,  TRUE,  FALSE)
+```
+
+Of the `r fmt(nrow(overlap_data_upset))` Trinity genes, `r fmt(n_none)` were not annotated by any of the four sources and `r fmt(n_genome_only)` were annotated only through the genome-based annotation. Unannotated genes are expected in transcriptome assemblies and may represent non-coding RNAs, intronic or fragmented transcripts, assembly artefacts, or genes absent from current databases. At the other end of the spectrum, `r fmt(n_all)` genes were supported by all four sources, the most robust evidence set for downstream biological interpretation, and `r fmt(n_pipelines_no_genome)` genes were annotated by all three transcriptome-based pipelines but lacked genome-based annotation, illustrating the complementary contribution of homology and domain searches. Smaller subsets reflect the contributions of individual pipelines.
 
 ### Genome Locus Annotation Source Intersections
 ```{r genome_level_upset}
@@ -976,8 +989,8 @@ kable(
 )
 ```
 
-The genome-guided Trinity assembly contained 257,710 putative Trinity genes. Of these, approximately 182,826 exhibited high overlap (≥70%) with genome-annotated mRNA models, and when collapsed to genome loci this subset corresponded to 17,414 unique genome‑annotated genes, representing the high‑confidence intersection between transcriptome assembly and genome annotation. Complementary annotation pipelines contributed tens of thousands of additional gene annotations — 34,918 from EggNOG, 36,946 from InterProScan, and 37,870 from Trinotate. Importantly, 25209 genes were annotated by all sources, forming a consensus set of robustly supported functional annotations. Still, 60,305 genes remained unannotated across all annotation sources, which is expected in de novo transcriptome assemblies, where some predicted genes may represent fragmented assemblies, non-coding loci, assembly artefacts or genes for which no functional evidence is currently available.
-In addition, 4,723 genes were consistently annotated by all transcriptome pipelines but lacked genome‑based annotation. This subset may represent novel or lineage‑specific genes, genes not captured in the current genome annotation, or genes from poorly resolved genomic regions. Their consistent annotation across multiple pipelines highlights them as a candidate set for further functional exploration, potentially expanding the known gene repertoire beyond current genome annotation.
+The genome-guided Trinity assembly contained `r fmt(nrow(integrated_table))` putative Trinity genes. Of these, `r fmt(sum(integrated_table$genome_coverage >= 70, na.rm = TRUE))` overlapped the exons of a genome-annotated mRNA model with high coverage (≥70%), corresponding to `r fmt(n_distinct(integrated_table$genome_gene_id[!is.na(integrated_table$genome_coverage) & integrated_table$genome_coverage >= 70]))` unique genome loci. Complementary annotation pipelines contributed `r fmt(summary_counts$eggnog_total)` annotated genes from EggNOG, `r fmt(summary_counts$ips_total)` from InterProScan and `r fmt(summary_counts$trinotate_total)` from Trinotate. `r fmt(n_all)` genes were annotated by all sources, forming a consensus set of robustly supported functional annotations, whereas `r fmt(n_none)` genes were not annotated by any source, which is expected in transcriptome assemblies, where some predicted genes represent intronic or fragmented transcripts, non-coding loci, assembly artefacts or genes for which no functional evidence is currently available.
+In addition, `r fmt(n_pipelines_no_genome)` genes were consistently annotated by all transcriptome pipelines but lacked genome‑based annotation. This subset may represent novel or lineage‑specific genes, genes not captured in the current genome annotation, or genes from poorly resolved genomic regions. Their consistent annotation across multiple pipelines highlights them as a candidate set for further functional exploration, potentially expanding the known gene repertoire beyond current genome annotation.
 
 
 ### Coverage‑stratified summary table
@@ -1028,7 +1041,12 @@ kable(
   caption = "Distribution of genes across coverage categories and annotation sources"
 )
 ```
-We stratified transcriptome genes, assembled with Trinity, according to the maximum coverage achieved by any of their transcripts when aligned to genome‑annotated mRNAs. Most genes were highly covered (≥70%), with 182,826 in this class; 177,192 of them (≈97%) carried at least one functional annotation. Genes with moderate coverage (40–70%) numbered 4,844, of which 4,415 (≈91%) were functionally annotated. The low‑coverage class (<40%) contained 6,888 genes, with 5,601 (≈81%) functionally annotated. The smaller proportion of annotated genes in this group suggests that many of the unannotated ones may represent assembly artifacts. Finally, 63,152 free transcriptome genes had no match to genome‑annotated mRNAs, yet 2,767 (≈4%) still carried functional annotation. These unmatched but annotated genes represent novel content uncovered by the transcriptome assembly, expanding the gene catalog beyond what is captured in the current genome annotation.
+```{r coverage_text_values, include=FALSE}
+fs <- function(category, column) final_summary[[column]][final_summary$coverage_category == category]
+pct <- function(a, b) round(100 * a / b)
+```
+
+We stratified Trinity genes according to the maximum coverage achieved by any of their transcripts against a genome‑annotated mRNA model whose exons they overlapped. `r fmt(fs("High (≥70%)", "count"))` genes were highly covered (≥70%), of which `r fmt(fs("High (≥70%)", "functional_total"))` (`r pct(fs("High (≥70%)", "functional_total"), fs("High (≥70%)", "count"))`%) carried at least one functional annotation. Genes with moderate coverage (40–70%) numbered `r fmt(fs("Moderate (40–70%)", "count"))`, of which `r fmt(fs("Moderate (40–70%)", "functional_total"))` (`r pct(fs("Moderate (40–70%)", "functional_total"), fs("Moderate (40–70%)", "count"))`%) were functionally annotated, and the low‑coverage class (<40%) contained `r fmt(fs("Low (<40%)", "count"))` genes, of which `r fmt(fs("Low (<40%)", "functional_total"))` (`r pct(fs("Low (<40%)", "functional_total"), fs("Low (<40%)", "count"))`%) were functionally annotated. Finally, `r fmt(fs("Free Trinity genes (0%)", "count"))` Trinity genes did not overlap the exons of any genome‑annotated mRNA model, of which `r fmt(fs("Free Trinity genes (0%)", "functional_total"))` (`r pct(fs("Free Trinity genes (0%)", "functional_total"), fs("Free Trinity genes (0%)", "count"))`%) still carried functional annotation from the transcriptome-based pipelines. These include intronic and non-coding transcripts as well as genes not captured in the current genome annotation.
 
 
 ```{r}
@@ -1275,15 +1293,15 @@ ggplot(all_tiers_summary, aes(x=tier, y=percent, fill=annotation_class)) +
 ```
 
 
-Annotation completeness declined from Tier1 to Tier2 to Tier2b. Tier1 genes were predominantly well‑annotated, reflecting their conserved nature and strong representation in reference databases. Tier2 included a larger and more diverse set, which reduced annotation rates. Although Tier2b only contains 45 genes, it showed the highest proportion of unannotated genes (17.8%) and the lowest proportion of well‑annotated genes (68.9%), consistent with the expectation that temperature‑responsive, locally adapted genes may be fast‑evolving and therefore less likely to be captured in current databases.
+Tier1 genes were predominantly well‑annotated, and Tier2 and Tier2b showed somewhat lower proportions of well-annotated genes. Tier2b contains only 45 genes, so its proportions (68.9% well‑annotated, 20.0% unannotated) are imprecise, and the difference from Tier1 should not be over-interpreted.
 
-In contrast, Tier3 sets (misexpressed and parental) were predominantly well‑annotated (79.8–84.9%), with only 5.7–6.7% of genes lacking annotation. The similar annotation proportions across Tier3_mis, Tier3_parent_S, and Tier3_parent_W indicate that hybrid misexpression does not preferentially involve novel or unannotated transcripts, but rather affects conserved, well‑characterized genes that are also inherited from the parental populations. The slightly lower annotation completeness of South-like inheritance genes may reflect a greater contribution of lineage-specific functions that emerged following divergence from the ancestral West lineage, although this hypothesis would require further investigation.
+Tier3 sets (misexpressed and parental) were predominantly well‑annotated (79.0–84.4%), with 8.5–11.3% of genes lacking annotation. The similar annotation proportions across Tier3_mis, Tier3_parent_S, and Tier3_parent_W indicate that hybrid misexpression does not preferentially involve novel or unannotated transcripts, but rather affects conserved, well‑characterized genes that are also inherited from the parental populations.
 
-Intersections between tiers largely reflected the annotation properties of the parent sets. Overlaps between Tier1 and Tier3 categories were predominantly well‑annotated (>90%), as expected given that both sets represent conserved functions. In contrast, overlaps involving Tier2b showed more variability. The Tier2b∩Tier3_mis intersection yielded a single, well‑annotated gene: a CD81‑like tetraspanin.
+Intersections between tiers largely reflected the annotation properties of the parent sets. Overlaps between Tier1 and Tier3 categories were predominantly well‑annotated (83.3–100%). In contrast, overlaps involving Tier2b showed more variability. The Tier2b∩Tier3_mis intersection yielded a single, well‑annotated gene: a CD81‑like tetraspanin.
 
 The Tier2b∩Tier3_parent_S intersection contained three genes, including a single unannotated gene. Although its function remains unresolved, its retention after ORF quality filtering suggests coding potential.
 
-The larger size of the Tier2b∩Tier3_parent_W intersection compared to the smaller Tier2b∩Tier3_parent_S and Tier2b∩Tier3_mis intersections indicates that most temperature‑linked adaptive gene expression in hybrids is inherited from the West population, confirming the stronger contribution of West expression to hybrid transcriptomes.
+The Tier2b∩Tier3_parent_W intersection was larger than the Tier2b∩Tier3_parent_S and Tier2b∩Tier3_mis intersections. Because only two Southern individuals were sequenced at 15°C and 18°C, the excess of West-like inheritance at these temperatures may partly reflect sample size (see the Tier 3 report) and should be interpreted with caution.
 
 ------
 

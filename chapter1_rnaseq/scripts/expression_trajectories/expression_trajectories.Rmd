@@ -404,6 +404,8 @@ calculate_pca_trajectory <- function(
       pca = pca,
       plot = p,
       plot_data = trajectory_df,
+      sample_data = pca_df,
+      percent_var = percent_var[1:2],
       distances = distances
     )
   )
@@ -2363,6 +2365,154 @@ PCA trajectory analyses showed that Western fish and hybrids continued to move a
 Hierarchical clustering revealed that different gene sets were characterized by distinct transcriptional response architectures. Tier 1 genes recovered multiple temperature-response patterns, and in the two largest clusters Southern responses levelled off or partially reversed at 18°C, whereas Western and Hybrid fish continued to change, with hybrids showing reduced response magnitudes. Tier 2 genes were dominated by two broad expression programs, demonstrating that transcriptional differences among populations can arise both through differences in expression level despite similar response trajectories and through differences in the trajectory of the transcriptional response itself. Interaction genes and most Tier 2b candidates followed a common architecture in which Western and Hybrid fish showed similar, largely monotonic responses, whereas the Southern means reversed direction between 15°C and 18°C, largely reflecting the 12°C-like profile of L1158. A small, heterogeneous cluster of Tier 2b genes, including TM6SF1 and SAMD9L, showed its largest population differences at 12°C and 15°C, but these differences were driven by a single Southern individual (SAMD9L) or by bimodal expression among individuals (TM6SF1). Tier 3 misexpressed genes exhibited weak clustering structure, and the Tier 1 ∩ Tier 3 overlap recovered the same major trajectory patterns as the broader Tier 1 gene set, indicating that hybrid misexpression is distributed across diverse genes and transcriptional response patterns rather than concentrated within a distinct regulatory program.
 
 Expression divergence analyses showed that divergence between Southern and Western populations converged across gene sets at 15°C but increased markedly at 18°C in all gene sets. Tier 2b genes already exhibited substantial divergence at 12°C and showed the strongest increase at 18°C, where they became the most highly differentiated gene set. Despite their high divergence, only a single Tier 2b gene (CD81-like) was misexpressed in hybrids, and Tier 3 misexpressed genes remained comparatively weakly diverged, suggesting that hybrid misexpression is not strongly associated with the magnitude of parental divergence. The increase in divergence at 18°C was supported by both Southern 18°C individuals and mainly reflects the continued Western response between 15°C and 18°C, but its magnitude, particularly among interaction and Tier 2b genes, was substantially increased by the 12°C-like profile of one Southern individual (L1158), and should be interpreted with caution.
+
+## Variability among individuals within groups
+
+The two Southern individuals reared at 18°C differed strongly in expression, whereas the two Southern individuals reared at 15°C were very similar. To evaluate whether Southern fish are generally more variable than Western and hybrid fish, within-group dispersion was quantified on the length-corrected expression values using all genes of each set (not only the first two principal components). At 12°C, where all origins are represented by five individuals, dispersion was compared among origins as the Euclidean distance of each individual to its group centroid, tested with a permutation test (origin labels permuted among the 15 fish, 9,999 permutations; the approach of PERMDISP/`betadisper`). Because body length differed most among the Southern 12°C fish, dispersion was also calculated on the values without length correction. For all groups, including those with only two individuals, mean pairwise distances between individuals are reported descriptively (the expected mean pairwise distance does not depend on group size).
+
+```{r within_group_dispersion}
+dispersion_sets <- list(
+  "Whole transcriptome" = whole_transcriptome_genes,
+  "Tier 1"              = tier1_genes,
+  "Tier 2"              = tier2_genes,
+  "Interaction genes"   = interaction_genes,
+  "Tier 2b"             = tier2b_genes,
+  "Tier 3 misexpressed" = tier3_mis_genes
+)
+expr_uncorrected <- assay(vsd)
+
+# distance of each sample to the centroid of its group (genes x samples matrix)
+dist_to_centroid <- function(m, grp) {
+  out <- numeric(ncol(m))
+  for (g in unique(grp)) {
+    idx <- which(grp == g)
+    cen <- rowMeans(m[, idx, drop = FALSE])
+    out[idx] <- sqrt(colSums((m[, idx, drop = FALSE] - cen)^2))
+  }
+  out
+}
+disp_F <- function(d, grp) {
+  fit <- anova(lm(d ~ grp))
+  fit$`F value`[1]
+}
+
+s12 <- metadata$temperature == "12"
+set.seed(2026)
+n_perm <- 9999
+
+dispersion_12 <- bind_rows(lapply(names(dispersion_sets), function(set) {
+  genes <- intersect(dispersion_sets[[set]], rownames(expr_matrix))
+  bind_rows(lapply(c("length-corrected", "uncorrected"), function(version) {
+    m   <- if (version == "length-corrected") expr_matrix else expr_uncorrected
+    m12 <- m[genes, s12, drop = FALSE]
+    grp <- droplevels(metadata$origin[s12])
+    d   <- dist_to_centroid(m12, grp)
+    F_obs  <- disp_F(d, grp)
+    F_perm <- replicate(n_perm, {
+      gp <- sample(grp)
+      disp_F(dist_to_centroid(m12, gp), gp)
+    })
+    data.frame(
+      gene_set = set, version = version, n_genes = length(genes),
+      mean_dist_W = mean(d[grp == "W"]), mean_dist_H = mean(d[grp == "H"]),
+      mean_dist_S = mean(d[grp == "S"]),
+      F = F_obs, P_perm = (sum(F_perm >= F_obs) + 1) / (n_perm + 1)
+    )
+  }))
+}))
+knitr::kable(dispersion_12, digits = 3,
+             caption = "Dispersion among individuals at 12°C (mean distance to the group centroid) and permutation test for differences among origins")
+
+# mean pairwise distance between individuals in every origin x temperature group (length-corrected)
+pairwise_dispersion <- bind_rows(lapply(names(dispersion_sets), function(set) {
+  genes <- intersect(dispersion_sets[[set]], rownames(expr_matrix))
+  bind_rows(lapply(levels(metadata$origin), function(o) {
+    bind_rows(lapply(levels(metadata$temperature), function(t) {
+      idx <- which(metadata$origin == o & metadata$temperature == t)
+      data.frame(gene_set = set, origin = o, temperature = t, n = length(idx),
+                 mean_pairwise_distance = mean(dist(t(expr_matrix[genes, idx, drop = FALSE]))))
+    }))
+  }))
+}))
+pairwise_dispersion %>%
+  mutate(group = paste0(origin, temperature, " (n=", n, ")")) %>%
+  select(gene_set, group, mean_pairwise_distance) %>%
+  pivot_wider(names_from = group, values_from = mean_pairwise_distance) %>%
+  knitr::kable(digits = 1, caption = "Mean pairwise distance between individuals within each group (length-corrected)")
+
+disp_dir <- "results/expression_trajectories"
+dir.create(disp_dir, recursive = TRUE, showWarnings = FALSE)
+write_csv(dispersion_12, file.path(disp_dir, "within_group_dispersion_12C_test.csv"))
+write_csv(pairwise_dispersion, file.path(disp_dir, "within_group_pairwise_distances.csv"))
+```
+
+## Data for manuscript figures
+
+The data underlying the trajectory and divergence plots are saved so that publication figures can be drawn without re-running this report (`scripts/expression_trajectories/figure_trajectories.R`).
+
+```{r save_manuscript_figure_data}
+fig_data_dir <- "results/figures/manuscript_data"
+dir.create(fig_data_dir, recursive = TRUE, showWarnings = FALSE)
+
+trajectory_sets <- list(
+  "Whole transcriptome"          = whole_transcriptome_results,
+  "Tier 1"                       = tier1_results,
+  "Tier 2"                       = tier2_results,
+  "Interaction genes"            = interaction_results,
+  "Tier 2b"                      = tier2b_results,
+  "Tier 3 misexpressed"          = tier3_results,
+  "Tier 1 ∩ Tier 3 misexpressed" = tier1_tier3_results
+)
+
+write_csv(
+  bind_rows(lapply(names(trajectory_sets), function(nm)
+    trajectory_sets[[nm]]$sample_data %>%
+      dplyr::select(sample, origin, temperature, PC1, PC2) %>%
+      mutate(gene_set = nm))),
+  file.path(fig_data_dir, "trajectory_samples.csv")
+)
+
+write_csv(
+  bind_rows(lapply(names(trajectory_sets), function(nm)
+    trajectory_sets[[nm]]$plot_data %>%
+      dplyr::select(origin, temperature, PC1, PC2, n) %>%
+      mutate(gene_set = nm))),
+  file.path(fig_data_dir, "trajectory_centroids.csv")
+)
+
+write_csv(
+  bind_rows(lapply(names(trajectory_sets), function(nm)
+    tibble(gene_set = nm,
+           PC1_var = trajectory_sets[[nm]]$percent_var[1],
+           PC2_var = trajectory_sets[[nm]]$percent_var[2]))),
+  file.path(fig_data_dir, "trajectory_variance.csv")
+)
+
+write_csv(
+  bootstrap_results,
+  file.path(fig_data_dir, "south_west_divergence_bootstrap.csv")
+)
+
+# South-West divergence at 18 °C with both, only L1126 or only L1158 as the Southern sample,
+# with bootstrap 95% CIs (resampling genes, as for the main divergence estimates)
+set.seed(2026)
+divergence_18_bootstrap <- bind_rows(lapply(names(gene_set_list), function(gs) {
+  divergence_18_sensitivity %>%
+    filter(gene %in% gene_set_list[[gs]]) %>%
+    group_by(S18_individuals) %>%
+    group_modify(function(d, key) {
+      boot_means <- replicate(n_boot, mean(sample(d$parental_divergence, replace = TRUE)))
+      tibble(Mean_Divergence = mean(d$parental_divergence),
+             CI_Lower = quantile(boot_means, 0.025),
+             CI_Upper = quantile(boot_means, 0.975),
+             N_Genes  = nrow(d))
+    }) %>%
+    ungroup() %>%
+    mutate(Gene_Set = gs, .before = 1)
+}))
+write_csv(divergence_18_bootstrap,
+          file.path(fig_data_dir, "south_west_divergence_18C_sensitivity.csv"))
+```
 
 ## Session Info
 ```{r session_info} 

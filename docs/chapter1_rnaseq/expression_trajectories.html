@@ -11,7 +11,7 @@
 
 <meta name="author" content="Carlota Myhre de Gouveia" />
 
-<meta name="date" content="2026-11-29" />
+<meta name="date" content="2026-12-07" />
 
 <title>Expression Trajectories</title>
 
@@ -1569,7 +1569,7 @@ border-radius: 0px;
 
 <h1 class="title toc-ignore">Expression Trajectories</h1>
 <h4 class="author">Carlota Myhre de Gouveia</h4>
-<h4 class="date">2026-11-29</h4>
+<h4 class="date">2026-12-07</h4>
 
 </div>
 
@@ -2454,6 +2454,8 @@ calculate_pca_trajectory &lt;- function(
       pca = pca,
       plot = p,
       plot_data = trajectory_df,
+      sample_data = pca_df,
+      percent_var = percent_var[1:2],
       distances = distances
     )
   )
@@ -5260,7 +5262,7 @@ tier2b_cluster_annotations %&gt;%
 <td align="left">Serine arginine-rich splicing factor</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000005947</td>
-<td align="right">95.69330</td>
+<td align="right">95.74360</td>
 </tr>
 <tr class="even">
 <td align="right">1</td>
@@ -5277,7 +5279,7 @@ tier2b_cluster_annotations %&gt;%
 Drosophila)</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000015763</td>
-<td align="right">88.25510</td>
+<td align="right">88.27160</td>
 </tr>
 <tr class="even">
 <td align="right">1</td>
@@ -5285,15 +5287,15 @@ Drosophila)</td>
 <td align="left">Chromosome 20 open reading frame 24</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000015961</td>
-<td align="right">71.15610</td>
+<td align="right">71.12170</td>
 </tr>
 <tr class="odd">
 <td align="right">1</td>
 <td align="left">TRINITY_GG_131_c6_g2</td>
 <td align="left">NA</td>
-<td align="left">Partially annotated</td>
-<td align="left">FUNCG00000022476</td>
-<td align="right">100.00000</td>
+<td align="left">Unannotated</td>
+<td align="left">NA</td>
+<td align="right">NA</td>
 </tr>
 <tr class="even">
 <td align="right">1</td>
@@ -5309,15 +5311,15 @@ Drosophila)</td>
 <td align="left">Thiosulfate sulfurtransferase (rhodanese)-like</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000011385</td>
-<td align="right">90.96470</td>
+<td align="right">90.96160</td>
 </tr>
 <tr class="even">
 <td align="right">1</td>
 <td align="left">TRINITY_GG_1505_c37_g1</td>
 <td align="left">casein kinase</td>
 <td align="left">Well-annotated</td>
-<td align="left">FUNCG00000007062</td>
-<td align="right">66.06730</td>
+<td align="left">FUNCG00000007061</td>
+<td align="right">66.07690</td>
 </tr>
 <tr class="odd">
 <td align="right">1</td>
@@ -5325,7 +5327,7 @@ Drosophila)</td>
 <td align="left">FK506 binding protein 14</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000007034</td>
-<td align="right">56.91720</td>
+<td align="right">56.94820</td>
 </tr>
 <tr class="even">
 <td align="right">1</td>
@@ -5333,7 +5335,7 @@ Drosophila)</td>
 <td align="left">Cellular retinoic acid binding protein 2</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000007234</td>
-<td align="right">85.05790</td>
+<td align="right">85.07410</td>
 </tr>
 <tr class="odd">
 <td align="right">1</td>
@@ -5342,7 +5344,7 @@ Drosophila)</td>
 2-like</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000009761</td>
-<td align="right">31.32830</td>
+<td align="right">31.33490</td>
 </tr>
 <tr class="even">
 <td align="right">1</td>
@@ -5350,7 +5352,7 @@ Drosophila)</td>
 <td align="left">Myeloid-associated differentiation marker</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000009929</td>
-<td align="right">9.98754</td>
+<td align="right">9.98867</td>
 </tr>
 <tr class="odd">
 <td align="right">1</td>
@@ -5389,8 +5391,8 @@ Drosophila)</td>
 <td align="left">TRINITY_GG_282_c110_g1</td>
 <td align="left">Family with sequence similarity 198 member B</td>
 <td align="left">Well-annotated</td>
-<td align="left">FUNCG00000023673</td>
-<td align="right">100.00000</td>
+<td align="left">FUNCG00000011323</td>
+<td align="right">96.64080</td>
 </tr>
 <tr class="even">
 <td align="right">1</td>
@@ -5398,7 +5400,7 @@ Drosophila)</td>
 <td align="left">Zinc finger; DHHC-type containing 18a</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000006959</td>
-<td align="right">58.02270</td>
+<td align="right">58.04110</td>
 </tr>
 <tr class="odd">
 <td align="right">1</td>
@@ -5423,7 +5425,7 @@ synthetase; dimethylallyltranstransferase; geranyltranstransferase)</td>
 <td align="left">NA</td>
 <td align="left">Partially annotated</td>
 <td align="left">FUNCG00000020675</td>
-<td align="right">65.04590</td>
+<td align="right">65.10560</td>
 </tr>
 <tr class="even">
 <td align="right">1</td>
@@ -5438,8 +5440,8 @@ synthetase; dimethylallyltranstransferase; geranyltranstransferase)</td>
 <td align="left">TRINITY_GG_486_c128_g1</td>
 <td align="left">regulation of lipoprotein metabolic process</td>
 <td align="left">Well-annotated</td>
-<td align="left">FUNCG00000019611</td>
-<td align="right">100.00000</td>
+<td align="left">NA</td>
+<td align="right">NA</td>
 </tr>
 <tr class="even">
 <td align="right">1</td>
@@ -5448,15 +5450,15 @@ synthetase; dimethylallyltranstransferase; geranyltranstransferase)</td>
 family</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000021135</td>
-<td align="right">88.74960</td>
+<td align="right">88.78050</td>
 </tr>
 <tr class="odd">
 <td align="right">1</td>
 <td align="left">TRINITY_GG_555_c159_g2</td>
 <td align="left">NA</td>
-<td align="left">Partially annotated</td>
+<td align="left">Weakly annotated</td>
 <td align="left">FUNCG00000005602</td>
-<td align="right">100.00000</td>
+<td align="right">3.41880</td>
 </tr>
 <tr class="even">
 <td align="right">1</td>
@@ -5479,8 +5481,8 @@ family</td>
 <td align="left">TRINITY_GG_68_c39_g1</td>
 <td align="left">Leucine rich repeat N-terminal domain</td>
 <td align="left">Well-annotated</td>
-<td align="left">FUNCG00000023959</td>
-<td align="right">100.00000</td>
+<td align="left">FUNCG00000023894</td>
+<td align="right">33.70830</td>
 </tr>
 <tr class="odd">
 <td align="right">1</td>
@@ -5488,7 +5490,7 @@ family</td>
 <td align="left">vitamin K epoxide reductase complex subunit</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000023117</td>
-<td align="right">61.00810</td>
+<td align="right">61.04350</td>
 </tr>
 <tr class="even">
 <td align="right">1</td>
@@ -5496,7 +5498,7 @@ family</td>
 <td align="left">NA</td>
 <td align="left">Mapped only</td>
 <td align="left">FUNCG00000019651</td>
-<td align="right">20.57250</td>
+<td align="right">20.58470</td>
 </tr>
 <tr class="odd">
 <td align="right">1</td>
@@ -5521,7 +5523,7 @@ family</td>
 <td align="left">NA</td>
 <td align="left">Partially annotated</td>
 <td align="left">FUNCG00000010646</td>
-<td align="right">28.73600</td>
+<td align="right">28.74610</td>
 </tr>
 <tr class="even">
 <td align="right">1</td>
@@ -5529,7 +5531,7 @@ family</td>
 <td align="left">Calcium homeostasis modulator</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000017200</td>
-<td align="right">46.34150</td>
+<td align="right">46.35510</td>
 </tr>
 <tr class="odd">
 <td align="right">2</td>
@@ -5538,7 +5540,7 @@ family</td>
 containing 2</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000005472</td>
-<td align="right">90.54070</td>
+<td align="right">90.54750</td>
 </tr>
 <tr class="even">
 <td align="right">2</td>
@@ -5554,7 +5556,7 @@ containing 2</td>
 <td align="left">E3 ubiquitin-protein ligase</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000022457</td>
-<td align="right">71.71490</td>
+<td align="right">71.65180</td>
 </tr>
 <tr class="even">
 <td align="right">2</td>
@@ -5569,8 +5571,8 @@ containing 2</td>
 <td align="left">TRINITY_GG_225_c768_g1</td>
 <td align="left">YTH domain containing 1</td>
 <td align="left">Well-annotated</td>
-<td align="left">FUNCG00000018859</td>
-<td align="right">13.17360</td>
+<td align="left">FUNCG00000018853</td>
+<td align="right">2.79240</td>
 </tr>
 <tr class="even">
 <td align="right">2</td>
@@ -5578,7 +5580,7 @@ containing 2</td>
 <td align="left">PHD-zinc-finger like domain</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000019279</td>
-<td align="right">68.71170</td>
+<td align="right">68.73000</td>
 </tr>
 <tr class="odd">
 <td align="right">2</td>
@@ -5586,15 +5588,15 @@ containing 2</td>
 <td align="left">NA</td>
 <td align="left">Partially annotated</td>
 <td align="left">FUNCG00000007877</td>
-<td align="right">62.23720</td>
+<td align="right">62.28960</td>
 </tr>
 <tr class="even">
 <td align="right">3</td>
 <td align="left">TRINITY_GG_1263_c113_g2</td>
 <td align="left">Solute carrier family 22</td>
 <td align="left">Well-annotated</td>
-<td align="left">FUNCG00000013908</td>
-<td align="right">85.37560</td>
+<td align="left">FUNCG00000013909</td>
+<td align="right">85.38320</td>
 </tr>
 <tr class="odd">
 <td align="right">3</td>
@@ -5611,7 +5613,7 @@ containing 2</td>
 <td align="left">Transmembrane 6 superfamily member 1</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000004480</td>
-<td align="right">99.94880</td>
+<td align="right">99.97440</td>
 </tr>
 <tr class="odd">
 <td align="right">3</td>
@@ -6247,7 +6249,7 @@ tier1_tier3_cluster_annotations %&gt;%
 (single strand of homotrimer) of asymmetric acetylcholinesterase</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000020387</td>
-<td align="right">79.4637</td>
+<td align="right">79.4802</td>
 </tr>
 <tr class="even">
 <td align="right">1</td>
@@ -6256,7 +6258,7 @@ tier1_tier3_cluster_annotations %&gt;%
 3.A.3) family. Type IV subfamily</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000010402</td>
-<td align="right">95.9659</td>
+<td align="right">95.9680</td>
 </tr>
 <tr class="odd">
 <td align="right">1</td>
@@ -6284,7 +6286,7 @@ superfamily. Myosin family</td>
 <td align="left">Ethanolamine kinase 1</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000024136</td>
-<td align="right">97.8974</td>
+<td align="right">97.8972</td>
 </tr>
 <tr class="even">
 <td align="right">2</td>
@@ -6292,7 +6294,7 @@ superfamily. Myosin family</td>
 <td align="left">ATP-binding cassette sub-family A member 1-like</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000022378</td>
-<td align="right">93.4579</td>
+<td align="right">93.4585</td>
 </tr>
 <tr class="odd">
 <td align="right">2</td>
@@ -6301,7 +6303,7 @@ superfamily. Myosin family</td>
 pseudogene)</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000011819</td>
-<td align="right">51.8221</td>
+<td align="right">51.8072</td>
 </tr>
 <tr class="even">
 <td align="right">3</td>
@@ -6310,7 +6312,7 @@ pseudogene)</td>
 dependent PGAM subfamily</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000018526</td>
-<td align="right">37.9162</td>
+<td align="right">37.9253</td>
 </tr>
 <tr class="odd">
 <td align="right">3</td>
@@ -6318,15 +6320,15 @@ dependent PGAM subfamily</td>
 <td align="left">Enoyl Coenzyme A hydratase domain containing 1</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000006867</td>
-<td align="right">55.9541</td>
+<td align="right">55.9701</td>
 </tr>
 <tr class="even">
 <td align="right">3</td>
 <td align="left">TRINITY_GG_225_c3_g1</td>
 <td align="left">AIG1 family</td>
 <td align="left">Well-annotated</td>
-<td align="left">FUNCG00000018722</td>
-<td align="right">100.0000</td>
+<td align="left">FUNCG00000018723</td>
+<td align="right">91.7861</td>
 </tr>
 <tr class="odd">
 <td align="right">3</td>
@@ -6334,7 +6336,7 @@ dependent PGAM subfamily</td>
 <td align="left">Transmembrane protein 150A-like</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000017720</td>
-<td align="right">66.5939</td>
+<td align="right">66.5896</td>
 </tr>
 <tr class="even">
 <td align="right">3</td>
@@ -6342,7 +6344,7 @@ dependent PGAM subfamily</td>
 <td align="left">Chromosome 8 open reading frame 82;Nicotinate
 phosphoribosyltransferase;Chromosome 19 open reading frame 25</td>
 <td align="left">Well-annotated</td>
-<td align="left">FUNCG00000014268</td>
+<td align="left">FUNCG00000010185</td>
 <td align="right">100.0000</td>
 </tr>
 <tr class="odd">
@@ -6352,7 +6354,7 @@ phosphoribosyltransferase;Chromosome 19 open reading frame 25</td>
 domain</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000015474</td>
-<td align="right">95.4653</td>
+<td align="right">95.4786</td>
 </tr>
 <tr class="even">
 <td align="right">4</td>
@@ -6362,7 +6364,7 @@ superfamily. Kinesin family;Kinesin heavy chain member 2A;Solute carrier
 family 35 member</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000018307</td>
-<td align="right">98.1595</td>
+<td align="right">98.1721</td>
 </tr>
 <tr class="odd">
 <td align="right">4</td>
@@ -6370,7 +6372,7 @@ family 35 member</td>
 <td align="left">NIMA-related kinase 5</td>
 <td align="left">Well-annotated</td>
 <td align="left">FUNCG00000015187</td>
-<td align="right">62.8664</td>
+<td align="right">62.8422</td>
 </tr>
 </tbody>
 </table>
@@ -7797,6 +7799,416 @@ response between 15°C and 18°C, but its magnitude, particularly among
 interaction and Tier 2b genes, was substantially increased by the
 12°C-like profile of one Southern individual (L1158), and should be
 interpreted with caution.</p>
+</div>
+<div id="variability-among-individuals-within-groups" class="section level2">
+<h2>Variability among individuals within groups</h2>
+<p>The two Southern individuals reared at 18°C differed strongly in
+expression, whereas the two Southern individuals reared at 15°C were
+very similar. To evaluate whether Southern fish are generally more
+variable than Western and hybrid fish, within-group dispersion was
+quantified on the length-corrected expression values using all genes of
+each set (not only the first two principal components). At 12°C, where
+all origins are represented by five individuals, dispersion was compared
+among origins as the Euclidean distance of each individual to its group
+centroid, tested with a permutation test (origin labels permuted among
+the 15 fish, 9,999 permutations; the approach of
+PERMDISP/<code>betadisper</code>). Because body length differed most
+among the Southern 12°C fish, dispersion was also calculated on the
+values without length correction. For all groups, including those with
+only two individuals, mean pairwise distances between individuals are
+reported descriptively (the expected mean pairwise distance does not
+depend on group size).</p>
+<pre class="r"><code>dispersion_sets &lt;- list(
+  &quot;Whole transcriptome&quot; = whole_transcriptome_genes,
+  &quot;Tier 1&quot;              = tier1_genes,
+  &quot;Tier 2&quot;              = tier2_genes,
+  &quot;Interaction genes&quot;   = interaction_genes,
+  &quot;Tier 2b&quot;             = tier2b_genes,
+  &quot;Tier 3 misexpressed&quot; = tier3_mis_genes
+)
+expr_uncorrected &lt;- assay(vsd)
+
+# distance of each sample to the centroid of its group (genes x samples matrix)
+dist_to_centroid &lt;- function(m, grp) {
+  out &lt;- numeric(ncol(m))
+  for (g in unique(grp)) {
+    idx &lt;- which(grp == g)
+    cen &lt;- rowMeans(m[, idx, drop = FALSE])
+    out[idx] &lt;- sqrt(colSums((m[, idx, drop = FALSE] - cen)^2))
+  }
+  out
+}
+disp_F &lt;- function(d, grp) {
+  fit &lt;- anova(lm(d ~ grp))
+  fit$`F value`[1]
+}
+
+s12 &lt;- metadata$temperature == &quot;12&quot;
+set.seed(2026)
+n_perm &lt;- 9999
+
+dispersion_12 &lt;- bind_rows(lapply(names(dispersion_sets), function(set) {
+  genes &lt;- intersect(dispersion_sets[[set]], rownames(expr_matrix))
+  bind_rows(lapply(c(&quot;length-corrected&quot;, &quot;uncorrected&quot;), function(version) {
+    m   &lt;- if (version == &quot;length-corrected&quot;) expr_matrix else expr_uncorrected
+    m12 &lt;- m[genes, s12, drop = FALSE]
+    grp &lt;- droplevels(metadata$origin[s12])
+    d   &lt;- dist_to_centroid(m12, grp)
+    F_obs  &lt;- disp_F(d, grp)
+    F_perm &lt;- replicate(n_perm, {
+      gp &lt;- sample(grp)
+      disp_F(dist_to_centroid(m12, gp), gp)
+    })
+    data.frame(
+      gene_set = set, version = version, n_genes = length(genes),
+      mean_dist_W = mean(d[grp == &quot;W&quot;]), mean_dist_H = mean(d[grp == &quot;H&quot;]),
+      mean_dist_S = mean(d[grp == &quot;S&quot;]),
+      F = F_obs, P_perm = (sum(F_perm &gt;= F_obs) + 1) / (n_perm + 1)
+    )
+  }))
+}))
+knitr::kable(dispersion_12, digits = 3,
+             caption = &quot;Dispersion among individuals at 12°C (mean distance to the group centroid) and permutation test for differences among origins&quot;)</code></pre>
+<table>
+<caption>Dispersion among individuals at 12°C (mean distance to the
+group centroid) and permutation test for differences among
+origins</caption>
+<colgroup>
+<col width="21%" />
+<col width="17%" />
+<col width="8%" />
+<col width="12%" />
+<col width="12%" />
+<col width="12%" />
+<col width="7%" />
+<col width="7%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">gene_set</th>
+<th align="left">version</th>
+<th align="right">n_genes</th>
+<th align="right">mean_dist_W</th>
+<th align="right">mean_dist_H</th>
+<th align="right">mean_dist_S</th>
+<th align="right">F</th>
+<th align="right">P_perm</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Whole transcriptome</td>
+<td align="left">length-corrected</td>
+<td align="right">168455</td>
+<td align="right">71.803</td>
+<td align="right">70.133</td>
+<td align="right">80.444</td>
+<td align="right">8.795</td>
+<td align="right">0.021</td>
+</tr>
+<tr class="even">
+<td align="left">Whole transcriptome</td>
+<td align="left">uncorrected</td>
+<td align="right">168455</td>
+<td align="right">73.193</td>
+<td align="right">72.621</td>
+<td align="right">89.837</td>
+<td align="right">22.150</td>
+<td align="right">0.000</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 1</td>
+<td align="left">length-corrected</td>
+<td align="right">503</td>
+<td align="right">4.301</td>
+<td align="right">4.974</td>
+<td align="right">6.280</td>
+<td align="right">8.830</td>
+<td align="right">0.026</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 1</td>
+<td align="left">uncorrected</td>
+<td align="right">503</td>
+<td align="right">4.702</td>
+<td align="right">5.655</td>
+<td align="right">8.206</td>
+<td align="right">16.200</td>
+<td align="right">0.004</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 2</td>
+<td align="left">length-corrected</td>
+<td align="right">1453</td>
+<td align="right">8.347</td>
+<td align="right">8.362</td>
+<td align="right">11.513</td>
+<td align="right">3.551</td>
+<td align="right">0.174</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 2</td>
+<td align="left">uncorrected</td>
+<td align="right">1453</td>
+<td align="right">8.646</td>
+<td align="right">8.965</td>
+<td align="right">13.510</td>
+<td align="right">7.476</td>
+<td align="right">0.044</td>
+</tr>
+<tr class="odd">
+<td align="left">Interaction genes</td>
+<td align="left">length-corrected</td>
+<td align="right">977</td>
+<td align="right">6.495</td>
+<td align="right">6.863</td>
+<td align="right">8.972</td>
+<td align="right">8.367</td>
+<td align="right">0.022</td>
+</tr>
+<tr class="even">
+<td align="left">Interaction genes</td>
+<td align="left">uncorrected</td>
+<td align="right">977</td>
+<td align="right">6.980</td>
+<td align="right">7.546</td>
+<td align="right">11.362</td>
+<td align="right">19.693</td>
+<td align="right">0.003</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 2b</td>
+<td align="left">length-corrected</td>
+<td align="right">45</td>
+<td align="right">1.405</td>
+<td align="right">1.983</td>
+<td align="right">2.625</td>
+<td align="right">14.228</td>
+<td align="right">0.007</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 2b</td>
+<td align="left">uncorrected</td>
+<td align="right">45</td>
+<td align="right">1.458</td>
+<td align="right">2.139</td>
+<td align="right">3.051</td>
+<td align="right">17.416</td>
+<td align="right">0.004</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 3 misexpressed</td>
+<td align="left">length-corrected</td>
+<td align="right">727</td>
+<td align="right">9.109</td>
+<td align="right">8.777</td>
+<td align="right">11.112</td>
+<td align="right">3.680</td>
+<td align="right">0.158</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 3 misexpressed</td>
+<td align="left">uncorrected</td>
+<td align="right">727</td>
+<td align="right">9.332</td>
+<td align="right">9.282</td>
+<td align="right">12.573</td>
+<td align="right">7.240</td>
+<td align="right">0.035</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code># mean pairwise distance between individuals in every origin x temperature group (length-corrected)
+pairwise_dispersion &lt;- bind_rows(lapply(names(dispersion_sets), function(set) {
+  genes &lt;- intersect(dispersion_sets[[set]], rownames(expr_matrix))
+  bind_rows(lapply(levels(metadata$origin), function(o) {
+    bind_rows(lapply(levels(metadata$temperature), function(t) {
+      idx &lt;- which(metadata$origin == o &amp; metadata$temperature == t)
+      data.frame(gene_set = set, origin = o, temperature = t, n = length(idx),
+                 mean_pairwise_distance = mean(dist(t(expr_matrix[genes, idx, drop = FALSE]))))
+    }))
+  }))
+}))
+pairwise_dispersion %&gt;%
+  mutate(group = paste0(origin, temperature, &quot; (n=&quot;, n, &quot;)&quot;)) %&gt;%
+  select(gene_set, group, mean_pairwise_distance) %&gt;%
+  pivot_wider(names_from = group, values_from = mean_pairwise_distance) %&gt;%
+  knitr::kable(digits = 1, caption = &quot;Mean pairwise distance between individuals within each group (length-corrected)&quot;)</code></pre>
+<table>
+<caption>Mean pairwise distance between individuals within each group
+(length-corrected)</caption>
+<colgroup>
+<col width="18%" />
+<col width="9%" />
+<col width="9%" />
+<col width="9%" />
+<col width="9%" />
+<col width="9%" />
+<col width="9%" />
+<col width="9%" />
+<col width="9%" />
+<col width="9%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">gene_set</th>
+<th align="right">W12 (n=5)</th>
+<th align="right">W15 (n=5)</th>
+<th align="right">W18 (n=5)</th>
+<th align="right">H12 (n=5)</th>
+<th align="right">H15 (n=5)</th>
+<th align="right">H18 (n=5)</th>
+<th align="right">S12 (n=5)</th>
+<th align="right">S15 (n=2)</th>
+<th align="right">S18 (n=2)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Whole transcriptome</td>
+<td align="right">113.5</td>
+<td align="right">125.1</td>
+<td align="right">120.2</td>
+<td align="right">110.9</td>
+<td align="right">132.6</td>
+<td align="right">122.8</td>
+<td align="right">127.2</td>
+<td align="right">115.1</td>
+<td align="right">154.1</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 1</td>
+<td align="right">6.8</td>
+<td align="right">7.8</td>
+<td align="right">10.0</td>
+<td align="right">7.8</td>
+<td align="right">12.3</td>
+<td align="right">11.3</td>
+<td align="right">10.0</td>
+<td align="right">7.0</td>
+<td align="right">18.6</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 2</td>
+<td align="right">13.1</td>
+<td align="right">15.7</td>
+<td align="right">13.5</td>
+<td align="right">13.3</td>
+<td align="right">20.0</td>
+<td align="right">15.3</td>
+<td align="right">18.2</td>
+<td align="right">10.4</td>
+<td align="right">22.6</td>
+</tr>
+<tr class="even">
+<td align="left">Interaction genes</td>
+<td align="right">10.3</td>
+<td align="right">12.2</td>
+<td align="right">13.5</td>
+<td align="right">10.8</td>
+<td align="right">17.3</td>
+<td align="right">15.2</td>
+<td align="right">14.2</td>
+<td align="right">9.5</td>
+<td align="right">36.6</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 2b</td>
+<td align="right">2.2</td>
+<td align="right">2.4</td>
+<td align="right">2.5</td>
+<td align="right">3.1</td>
+<td align="right">4.0</td>
+<td align="right">3.7</td>
+<td align="right">4.1</td>
+<td align="right">4.9</td>
+<td align="right">8.9</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 3 misexpressed</td>
+<td align="right">14.4</td>
+<td align="right">16.3</td>
+<td align="right">14.8</td>
+<td align="right">13.9</td>
+<td align="right">16.9</td>
+<td align="right">16.6</td>
+<td align="right">17.6</td>
+<td align="right">16.3</td>
+<td align="right">22.0</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>disp_dir &lt;- &quot;results/expression_trajectories&quot;
+dir.create(disp_dir, recursive = TRUE, showWarnings = FALSE)
+write_csv(dispersion_12, file.path(disp_dir, &quot;within_group_dispersion_12C_test.csv&quot;))
+write_csv(pairwise_dispersion, file.path(disp_dir, &quot;within_group_pairwise_distances.csv&quot;))</code></pre>
+</div>
+<div id="data-for-manuscript-figures" class="section level2">
+<h2>Data for manuscript figures</h2>
+<p>The data underlying the trajectory and divergence plots are saved so
+that publication figures can be drawn without re-running this report
+(<code>scripts/expression_trajectories/figure_trajectories.R</code>).</p>
+<pre class="r"><code>fig_data_dir &lt;- &quot;results/figures/manuscript_data&quot;
+dir.create(fig_data_dir, recursive = TRUE, showWarnings = FALSE)
+
+trajectory_sets &lt;- list(
+  &quot;Whole transcriptome&quot;          = whole_transcriptome_results,
+  &quot;Tier 1&quot;                       = tier1_results,
+  &quot;Tier 2&quot;                       = tier2_results,
+  &quot;Interaction genes&quot;            = interaction_results,
+  &quot;Tier 2b&quot;                      = tier2b_results,
+  &quot;Tier 3 misexpressed&quot;          = tier3_results,
+  &quot;Tier 1 ∩ Tier 3 misexpressed&quot; = tier1_tier3_results
+)
+
+write_csv(
+  bind_rows(lapply(names(trajectory_sets), function(nm)
+    trajectory_sets[[nm]]$sample_data %&gt;%
+      dplyr::select(sample, origin, temperature, PC1, PC2) %&gt;%
+      mutate(gene_set = nm))),
+  file.path(fig_data_dir, &quot;trajectory_samples.csv&quot;)
+)
+
+write_csv(
+  bind_rows(lapply(names(trajectory_sets), function(nm)
+    trajectory_sets[[nm]]$plot_data %&gt;%
+      dplyr::select(origin, temperature, PC1, PC2, n) %&gt;%
+      mutate(gene_set = nm))),
+  file.path(fig_data_dir, &quot;trajectory_centroids.csv&quot;)
+)
+
+write_csv(
+  bind_rows(lapply(names(trajectory_sets), function(nm)
+    tibble(gene_set = nm,
+           PC1_var = trajectory_sets[[nm]]$percent_var[1],
+           PC2_var = trajectory_sets[[nm]]$percent_var[2]))),
+  file.path(fig_data_dir, &quot;trajectory_variance.csv&quot;)
+)
+
+write_csv(
+  bootstrap_results,
+  file.path(fig_data_dir, &quot;south_west_divergence_bootstrap.csv&quot;)
+)
+
+# South-West divergence at 18 °C with both, only L1126 or only L1158 as the Southern sample,
+# with bootstrap 95% CIs (resampling genes, as for the main divergence estimates)
+set.seed(2026)
+divergence_18_bootstrap &lt;- bind_rows(lapply(names(gene_set_list), function(gs) {
+  divergence_18_sensitivity %&gt;%
+    filter(gene %in% gene_set_list[[gs]]) %&gt;%
+    group_by(S18_individuals) %&gt;%
+    group_modify(function(d, key) {
+      boot_means &lt;- replicate(n_boot, mean(sample(d$parental_divergence, replace = TRUE)))
+      tibble(Mean_Divergence = mean(d$parental_divergence),
+             CI_Lower = quantile(boot_means, 0.025),
+             CI_Upper = quantile(boot_means, 0.975),
+             N_Genes  = nrow(d))
+    }) %&gt;%
+    ungroup() %&gt;%
+    mutate(Gene_Set = gs, .before = 1)
+}))
+write_csv(divergence_18_bootstrap,
+          file.path(fig_data_dir, &quot;south_west_divergence_18C_sensitivity.csv&quot;))</code></pre>
 </div>
 <div id="session-info" class="section level2">
 <h2>Session Info</h2>
