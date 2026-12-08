@@ -11,6 +11,7 @@ The Trinity transcriptome was first aligned to the reference genome to obtain ge
 1. [Transcriptome Alignment to Genome](#1-transcriptome-alignment-to-genome)
 2. [Intersection with Genome Annotation](#2-intersection-with-genome-annotation)
 3. [Coverage-Based Summarisation](#3-coverage-based-summarisation)
+4. [Comparison with the RefSeq annotation](#4-comparison-with-the-refseq-annotation)
 
 ---
 
@@ -114,6 +115,36 @@ results/annotation/genome_based/intersection/transcriptome_annotation_intersecti
 results/annotation/genome_based/summary/annotation_coverage.tsv \
 0
 ```
+
+---
+
+## 4. Comparison with the RefSeq annotation
+
+[compare_refseq_annotation.py](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/annotation/genome_based/compare_refseq_annotation.py)
+
+After our analyses, NCBI released a RefSeq annotation of the same assembly (GCF_947650265.1). This script compares it with the project annotation and with the Trinity transcriptome:
+
+1. Protein-coding gene models of the two annotations are matched when their coding sequences overlap on the same strand (one-to-one matches, genes found by only one annotation).
+2. Trinity transcript alignments are assigned to the gene models of each annotation using the same rule as the coverage-based summarisation (overlap with at least one exon; coverage = share of the aligned transcript's genomic span within the model), and the numbers of Trinity genes and genome genes recovered are reported, overall and for the DE gene sets.
+
+The script reads the BAM alignment directly (pure Python 3, no extra packages). RefSeq sequence names (NC_/NW_) are converted to the GenBank names used in the alignment with the assembly report.
+
+#### Inputs
+- RefSeq annotation and assembly report, downloaded from the [NCBI RefSeq folder](https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/947/650/265/GCF_947650265.1_fSymMel2.1/) into `resources/refseq/`:
+  - `GCF_947650265.1_fSymMel2.1_genomic.gff.gz`
+  - `GCF_947650265.1_fSymMel2.1_assembly_report.txt`
+- Project genome annotation (`resources/genome_based_annotations/fSymMel2.gff.gz`)
+- Transcriptome-to-genome alignment (`alignment.sorted.bam`, step 1)
+- DE gene sets (`results/functional_enrichment/`, `results/DE/interaction_effects/`)
+
+#### Outputs
+- `results/annotation/refseq_comparison/refseq_comparison_summary.json`
+
+#### Usage
+```bash
+python3 scripts/annotation/genome_based/compare_refseq_annotation.py
+```
+Run from `chapter1_rnaseq/`.
 
 ---
 
