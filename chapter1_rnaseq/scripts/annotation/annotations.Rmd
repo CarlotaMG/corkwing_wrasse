@@ -1120,6 +1120,76 @@ ggplot(totals, aes(x=Source, y=Count, fill=Source)) +
 ```
 
 
+## Comparison with the RefSeq annotation
+
+After our analyses, NCBI released a RefSeq annotation of the same genome assembly (GCF_947650265.1). The comparison was computed with `scripts/annotation/genome_based/compare_refseq_annotation.py` (see the README of the genome-based module), which matches protein-coding gene models of the two annotations by same-strand overlap of their coding sequences and assigns Trinity transcript alignments to each annotation with the same rule as above (overlap with at least one exon; coverage = share of the aligned transcript's genomic span within the gene model). This section summarises its output.
+
+```{r refseq_comparison}
+refseq <- jsonlite::fromJSON("results/annotation/refseq_comparison/refseq_comparison_summary.json")
+a  <- refseq$annotation
+to <- refseq$trinity_ole
+tr <- refseq$trinity_refseq
+ag <- refseq$agreement
+
+knitr::kable(
+  tibble(
+    Measure = c("Protein-coding genes", "mRNA models", "mRNA models with UTRs", "lncRNA genes",
+                "Genes matching a gene of the other annotation (CDS overlap, same strand)",
+                "Genes without a match in the other annotation",
+                "...of which supported by the Trinity transcriptome (>=40% coverage)",
+                "Genes matching more than one gene of the other annotation"),
+    `Project annotation` = c(a$`Ole protein-coding genes`, a$`Ole mRNAs`, 0, NA,
+                             a$`Ole genes overlapping a RefSeq gene (CDS, same strand)`,
+                             a$`Ole genes with no RefSeq match`,
+                             a$`Ole-only genes supported by Trinity (>=40%)`,
+                             a$`Ole genes matching >1 RefSeq gene`),
+    `RefSeq` = c(a$`RefSeq protein-coding genes`, a$`RefSeq protein-coding mRNAs`, a$`RefSeq mRNAs with UTR`,
+                 a$`RefSeq lncRNA genes`,
+                 a$`RefSeq genes overlapped by an Ole gene`,
+                 a$`RefSeq genes with no Ole match`,
+                 a$`RefSeq-only genes supported by Trinity (>=40%)`,
+                 a$`RefSeq genes matching >1 Ole gene`)
+  ),
+  format.args = list(big.mark = ","),
+  caption = "Comparison of the project genome annotation with the RefSeq annotation (protein-coding genes)"
+)
+
+knitr::kable(
+  tibble(
+    Measure = c("Trinity transcripts assigned", "Trinity genes assigned",
+                "Trinity genes, >=40% coverage", "Trinity genes, >=70% coverage",
+                "Genome genes recovered (all)", "Genome genes recovered (>=40%)",
+                "Genome genes recovered (>=70%)"),
+    `Project annotation` = unlist(to[c("transcripts assigned", "Trinity genes assigned",
+                                       "Trinity genes >=40%", "Trinity genes >=70%",
+                                       "genome genes recovered (all)", "genome genes recovered (>=40%)",
+                                       "genome genes recovered (>=70%)")]),
+    `RefSeq` = unlist(tr[c("transcripts assigned", "Trinity genes assigned",
+                           "Trinity genes >=40%", "Trinity genes >=70%",
+                           "genome genes recovered (all)", "genome genes recovered (>=40%)",
+                           "genome genes recovered (>=70%)")])
+  ),
+  format.args = list(big.mark = ","),
+  caption = "Recovery of genome genes by the Trinity transcriptome under each annotation"
+)
+
+sets <- refseq$sets
+knitr::kable(
+  tibble(
+    `Gene set` = names(sets),
+    `Trinity genes` = sapply(sets, `[[`, "n"),
+    `Project annotation` = sapply(sets, `[[`, "Ole"),
+    `RefSeq` = sapply(sets, `[[`, "RefSeq"),
+    `Project annotation, >=40%` = sapply(sets, `[[`, "Ole >=40%"),
+    `RefSeq, >=40%` = sapply(sets, `[[`, "RefSeq >=40%")
+  ),
+  format.args = list(big.mark = ","),
+  caption = "Trinity genes in each gene set assigned to a genome gene under each annotation"
+)
+```
+
+The two annotations agreed closely: `r fmt(a$"one-to-one matches")` protein-coding genes matched one-to-one, `r round(100 * a$"Ole genes overlapping a RefSeq gene (CDS, same strand)" / a$"Ole protein-coding genes")`% of project genes overlapped a RefSeq gene, and `r round(100 * a$"RefSeq genes overlapped by an Ole gene" / a$"RefSeq protein-coding genes")`% of RefSeq genes overlapped a project gene. Of the `r fmt(ag$"Trinity genes assigned by both")` Trinity genes assigned under both annotations, `r round(100 * ag$"assigned to matching genes" / ag$"Trinity genes assigned by both")`% were assigned to matching genes. The RefSeq models include UTRs and alternative isoforms, so more Trinity genes were assigned under RefSeq (`r fmt(tr$"Trinity genes assigned")` versus `r fmt(to$"Trinity genes assigned")`), and the transcriptome recovered `r fmt(tr$"genome genes recovered (>=40%)")` of the `r fmt(a$"RefSeq protein-coding genes")` RefSeq protein-coding genes (`r round(100 * tr$"genome genes recovered (>=40%)" / a$"RefSeq protein-coding genes")`%, ≥40% coverage). Of the `r fmt(a$"Ole genes with no RefSeq match")` project genes without a RefSeq counterpart, `r fmt(a$"Ole-only genes supported by Trinity (>=40%)")` were supported by the Trinity transcriptome, indicating genes expressed in the sampled juveniles that are missing from the RefSeq annotation; the remaining project-only genes lacked transcriptome support.
+
 ## Tier annotations 
 
 ### Load all tier gene sets

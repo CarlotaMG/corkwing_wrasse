@@ -138,7 +138,7 @@ The script reads the BAM alignment directly (pure Python 3, no extra packages). 
 - DE gene sets (`results/functional_enrichment/`, `results/DE/interaction_effects/`)
 
 #### Outputs
-- `results/annotation/refseq_comparison/refseq_comparison_summary.json`
+- `results/annotation/refseq_comparison/refseq_comparison_summary.json`, summarised in the [annotation report](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/annotation/annotations.Rmd) (section "Comparison with the RefSeq annotation")
 
 #### Usage
 ```bash
