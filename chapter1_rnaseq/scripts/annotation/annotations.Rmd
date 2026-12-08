@@ -1122,7 +1122,7 @@ ggplot(totals, aes(x=Source, y=Count, fill=Source)) +
 
 ## Comparison with the RefSeq annotation
 
-After our analyses, NCBI released a RefSeq annotation of the same genome assembly (GCF_947650265.1). The comparison was computed with `scripts/annotation/genome_based/compare_refseq_annotation.py` (see the README of the genome-based module), which matches protein-coding gene models of the two annotations by same-strand overlap of their coding sequences and assigns Trinity transcript alignments to each annotation with the same rule as above (overlap with at least one exon; coverage = share of the aligned transcript's genomic span within the gene model). This section summarises its output.
+After our analyses, NCBI released a RefSeq annotation of the same genome assembly (GCF_947650265.1). The comparison was computed with `scripts/annotation/genome_based/compare_refseq_annotation.py` (see the README of the genome-based module), which matches protein-coding gene models of the two annotations by same-strand overlap of their coding sequences and assigns Trinity transcript alignments to each annotation with the same rule as above (overlap with at least one exon; coverage = share of the aligned transcript's genomic span within the gene model). As in the transcriptome–genome intersection statistics above, a genome gene was counted as recovered when it was the best match of at least one Trinity transcript. This section summarises its output.
 
 ```{r refseq_comparison}
 refseq <- jsonlite::fromJSON("results/annotation/refseq_comparison/refseq_comparison_summary.json")

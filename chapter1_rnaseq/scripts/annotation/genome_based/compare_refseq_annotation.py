@@ -151,9 +151,10 @@ def summarise(best, label):
         'Trinity genes assigned': len(g),
         'Trinity genes >=40%': sum(c >= 40 for c, _ in g.values()),
         'Trinity genes >=70%': sum(c >= 70 for c, _ in g.values()),
-        'genome genes recovered (all)': len({x for _, x in g.values()}),
-        'genome genes recovered (>=40%)': len({x for c, x in g.values() if c >= 40}),
-        'genome genes recovered (>=70%)': len({x for c, x in g.values() if c >= 70}),
+        # a genome gene is recovered when it is the best match of at least one Trinity transcript
+        'genome genes recovered (all)': len({x for _, x, _m in best.values()}),
+        'genome genes recovered (>=40%)': len({x for c, x, _m in best.values() if c >= 40}),
+        'genome genes recovered (>=70%)': len({x for c, x, _m in best.values() if c >= 70}),
     }
     return res, g
 
@@ -226,7 +227,7 @@ if __name__ == '__main__':
     out['agreement'] = {'Trinity genes assigned by both': len(both), 'assigned to matching genes': agree,
                         'assigned by RefSeq only': len(set(g_rs) - set(g_ole)), 'assigned by Ole only': len(set(g_ole) - set(g_rs))}
     ole_only = set(og) - set(o2r); rs_only = set(rg) - set(r2o)
-    rec_ole = {x for c, x in g_ole.values() if c >= 40}; rec_rs = {x for c, x in g_rs.values() if c >= 40}
+    rec_ole = {x for c, x, _m in b_ole.values() if c >= 40}; rec_rs = {x for c, x, _m in b_rs.values() if c >= 40}
     out['annotation']['Ole-only genes supported by Trinity (>=40%)'] = len(ole_only & rec_ole)
     out['annotation']['RefSeq-only genes supported by Trinity (>=40%)'] = len(rs_only & rec_rs)
     out['sets'] = {}
