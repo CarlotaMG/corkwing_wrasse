@@ -16,6 +16,11 @@ chapter3_wgs/resources/
 # Personal rendering helpers (reports can be rendered directly from the .Rmd files)
 chapter1_rnaseq/scripts/**/knit_*.R
 chapter1_rnaseq/scripts/knit_all_overnight_log.txt
+chapter1_rnaseq/scripts/*_log.txt
+chapter1_rnaseq/scripts/run_figures_while_away.R
+
+# Local backups of scripts, figures and reports
+chapter1_rnaseq/backups/
 
 # Scripts for manuscript-only figures
 chapter1_rnaseq/scripts/manuscript_extra_images/

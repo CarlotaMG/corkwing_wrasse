@@ -25,10 +25,12 @@ Gene sets are organised by the sections of the Discussion they inform:
 1. **Shared temperature response**: Tier 1, the core temperature-responsive repertoire shared by all origins, and the shared 12→15°C response.
 2. **Western versus Southern thermal responses**: origin-specific responses during the first warming step, the continued Western response between 15°C and 18°C, and South-West divergence at 18°C (including a core set robust to the exclusion of the Southern individual L1158).
 3. **Local thermal adaptation**: Tier 2b, interaction genes and Tier 2.
-4. **Hybrid inheritance**: Tier 3 South-like and West-like genes.
+4. **Hybrid inheritance**: Tier 3 South-dominant and West-dominant genes at 12°C (Coolon et al. 2014: hybrids differ from one parent only). Sets combining all temperatures, and their overlaps with Tier 1, are exploratory: they consist almost entirely of genes classified at 18°C, where the West-dominant pattern depends on the Southern individual L1158.
 5. **Hybrid misexpression**: Tier 3 misexpressed genes and their overlap with Tier 1.
 
-Each gene set is classified as **main** (interpreted in the Discussion) or **exploratory** (reported in full for transparency). Gene sets that depend on the Southern 15°C or 18°C groups (n = 2) are flagged, because parent-like classification is biased toward West-like inheritance when only two Southern individuals are available (see Tier 3 report) and because one Southern 18°C individual (L1158) had a 12°C-like expression profile (see expression trajectories report). All gene sets that were tested are reported, including those without enriched terms.
+Tier 3 sets in sections 4 and 5 are classified at gene level. For comparison, the hybrid inheritance sets classified at isoform level (collapsed to genes, i.e. genes with at least one classified isoform) are tested as an exploratory block against the isoform-level background; they indicate in which functions isoform-level differences in hybrids fall, not which genes are misexpressed (see the gene-level Tier 3 report).
+
+Each gene set is classified as **main** (interpreted in the Discussion) or **exploratory** (reported in full for transparency). Gene sets that depend on the Southern 15°C or 18°C groups (n = 2) are flagged, because parent-like classification at 15°C and 18°C rests on only two Southern individuals (see the gene-level Tier 3 report) and because one Southern 18°C individual (L1158) had a 12°C-like expression profile (see expression trajectories report). All gene sets that were tested are reported, including those without enriched terms.
 
 # Analysis
 
@@ -52,6 +54,7 @@ extract_gene_id <- function(x) {
 
 # Gene list without header (one gene per line)
 load_list <- function(path) {
+  if (file.size(path) == 0) return(character(0))  # empty gene list
   unique(read_tsv(path, col_names = FALSE, show_col_types = FALSE)$X1)
 }
 
@@ -72,11 +75,12 @@ load_isoform_list_as_genes <- function(path) {
 ```{r define_gene_sets}
 de_dir  <- "results/functional_enrichment/de_gene_sets"
 fe_dir  <- "results/functional_enrichment"
-t3_dir  <- "results/DE/tier3_DE"
+t3_dir  <- "results/DE/tier3_DE"        # isoform level (background table only)
+t3g_dir <- "results/DE/tier3_gene_DE"   # gene-level hybrid inheritance (Tier3_gene_DE.Rmd)
 
 n2_flag    <- "Depends on Southern groups with n = 2"
 l1158_flag <- "Strongly influenced by L1158 (12°C-like Southern 18°C individual)"
-wbias_flag <- "Parent-like classification biased toward West-like with n = 2 Southern individuals"
+wbias_flag <- "Parent-like classification depends on Southern groups with n = 2"
 
 # Helper to define one gene set (genes stored as a list column)
 gs <- function(set, section, type, level, flag, genes) {
@@ -111,38 +115,38 @@ gene_sets <- bind_rows(
      rownames(read.csv("results/DE/interaction_effects/significant_interaction_genes.csv", row.names = 1))),
   gs("Tier 2", "3. Local adaptation", "main", "gene", "",
      load_csv_genes(file.path(fe_dir, "tier2_pop_divergence/tier2_pop_divergence_genes.csv"))),
-  gs("Tier 3 South-like 12°C", "4. Hybrid inheritance", "main", "tier3", "",
-     load_isoform_list_as_genes(file.path(t3_dir, "parent_like/parent_like_S_12C.tsv"))),
-  gs("Tier 3 West-like 12°C", "4. Hybrid inheritance", "main", "tier3", "",
-     load_isoform_list_as_genes(file.path(t3_dir, "parent_like/parent_like_W_12C.tsv"))),
-  gs("Tier 3 South-like (all temperatures)", "4. Hybrid inheritance", "main", "tier3", wbias_flag,
+  gs("Tier 3 South-dominant 12°C", "4. Hybrid inheritance", "main", "gene", "",
+     load_list(file.path(t3g_dir, "parent_like_S_12C.tsv"))),
+  gs("Tier 3 West-dominant 12°C", "4. Hybrid inheritance", "main", "gene", "",
+     load_list(file.path(t3g_dir, "parent_like_W_12C.tsv"))),
+  gs("Tier 3 South-dominant (all temperatures)", "Exploratory", "exploratory", "gene", l1158_flag,
      load_csv_genes(file.path(fe_dir, "tier3_hybrid_inheritance/tier3_parent_like_S_genes.csv"))),
-  gs("Tier 3 West-like (all temperatures)", "4. Hybrid inheritance", "main", "tier3", wbias_flag,
+  gs("Tier 3 West-dominant (all temperatures)", "Exploratory", "exploratory", "gene", l1158_flag,
      load_csv_genes(file.path(fe_dir, "tier3_hybrid_inheritance/tier3_parent_like_W_genes.csv"))),
-  gs("Tier 1 ∩ Tier 3 South-like", "4. Hybrid inheritance", "main", "gene", wbias_flag,
+  gs("Tier 1 ∩ Tier 3 South-dominant", "Exploratory", "exploratory", "gene", l1158_flag,
      load_csv_genes(file.path(fe_dir, "tier_intersections/tier1_tier3_parent_like_S.csv"))),
-  gs("Tier 1 ∩ Tier 3 West-like", "4. Hybrid inheritance", "main", "gene", wbias_flag,
+  gs("Tier 1 ∩ Tier 3 West-dominant", "Exploratory", "exploratory", "gene", l1158_flag,
      load_csv_genes(file.path(fe_dir, "tier_intersections/tier1_tier3_parent_like_W.csv"))),
-  gs("Tier 3 misexpressed (all temperatures)", "5. Misexpression", "main", "tier3", "",
+  gs("Tier 3 misexpressed (all temperatures)", "5. Misexpression", "main", "gene", "",
      load_csv_genes(file.path(fe_dir, "tier3_hybrid_inheritance/tier3_misexpressed_genes.csv"))),
-  gs("Tier 3 misexpressed 12°C", "5. Misexpression", "main", "tier3", "",
-     load_isoform_list_as_genes(file.path(t3_dir, "misexpressed/misexpressed_12C.tsv"))),
-  gs("Tier 3 misexpressed 15°C", "5. Misexpression", "main", "tier3", n2_flag,
-     load_isoform_list_as_genes(file.path(t3_dir, "misexpressed/misexpressed_15C.tsv"))),
-  gs("Tier 3 misexpressed 18°C", "5. Misexpression", "main", "tier3", n2_flag,
-     load_isoform_list_as_genes(file.path(t3_dir, "misexpressed/misexpressed_18C.tsv"))),
+  gs("Tier 3 misexpressed 12°C", "5. Misexpression", "main", "gene", "",
+     load_list(file.path(t3g_dir, "misexpressed_12C.tsv"))),
+  gs("Tier 3 misexpressed 15°C", "5. Misexpression", "main", "gene", n2_flag,
+     load_list(file.path(t3g_dir, "misexpressed_15C.tsv"))),
+  gs("Tier 3 misexpressed 18°C", "5. Misexpression", "main", "gene", n2_flag,
+     load_list(file.path(t3g_dir, "misexpressed_18C.tsv"))),
   gs("Tier 1 ∩ Tier 3 misexpressed", "5. Misexpression", "main", "gene", "",
      load_csv_genes(file.path(fe_dir, "tier_intersections/tier1_tier3_misexpressed.csv"))),
   gs("Tier 2b ∩ Tier 3 misexpressed", "5. Misexpression", "main", "gene", "",
      load_csv_genes(file.path(fe_dir, "tier_intersections/tier2b_tier3_misexpressed.csv"))),
-  gs("Tier 3 South-like 15°C", "Exploratory", "exploratory", "tier3", wbias_flag,
-     load_isoform_list_as_genes(file.path(t3_dir, "parent_like/parent_like_S_15C.tsv"))),
-  gs("Tier 3 South-like 18°C", "Exploratory", "exploratory", "tier3", wbias_flag,
-     load_isoform_list_as_genes(file.path(t3_dir, "parent_like/parent_like_S_18C.tsv"))),
-  gs("Tier 3 West-like 15°C", "Exploratory", "exploratory", "tier3", wbias_flag,
-     load_isoform_list_as_genes(file.path(t3_dir, "parent_like/parent_like_W_15C.tsv"))),
-  gs("Tier 3 West-like 18°C", "Exploratory", "exploratory", "tier3", wbias_flag,
-     load_isoform_list_as_genes(file.path(t3_dir, "parent_like/parent_like_W_18C.tsv")))
+  gs("Tier 3 South-dominant 15°C", "Exploratory", "exploratory", "gene", wbias_flag,
+     load_list(file.path(t3g_dir, "parent_like_S_15C.tsv"))),
+  gs("Tier 3 South-dominant 18°C", "Exploratory", "exploratory", "gene", l1158_flag,
+     load_list(file.path(t3g_dir, "parent_like_S_18C.tsv"))),
+  gs("Tier 3 West-dominant 15°C", "Exploratory", "exploratory", "gene", wbias_flag,
+     load_list(file.path(t3g_dir, "parent_like_W_15C.tsv"))),
+  gs("Tier 3 West-dominant 18°C", "Exploratory", "exploratory", "gene", l1158_flag,
+     load_list(file.path(t3g_dir, "parent_like_W_18C.tsv")))
 )
 
 # Exploratory: all 18 pairwise contrasts (interaction model)
@@ -172,7 +176,32 @@ pairwise_sets <- tibble(
   genes   = lapply(pairwise_files, function(f) load_list(file.path(de_dir, paste0(f, ".tsv"))))
 )
 
-gene_sets <- bind_rows(gene_sets, pairwise_sets)
+# Exploratory: hybrid inheritance classified at ISOFORM level (Tier3_DE.Rmd),
+# collapsed to Trinity genes (genes with at least one classified isoform).
+# Tested against the isoform-level background. These sets show in which
+# functions isoform-level differences in hybrids fall; inheritance itself is
+# interpreted from the gene-level sets above (see the gene-level Tier 3 report).
+fe_iso <- file.path(fe_dir, "tier3_hybrid_inheritance_isoform")
+ti_iso <- file.path(fe_dir, "tier_intersections_isoform")
+iso_section <- "Isoform level (collapsed to genes)"
+isoform_sets <- bind_rows(
+  gs("Isoform: misexpressed (all temperatures)", iso_section, "exploratory", "tier3", "",
+     load_csv_genes(file.path(fe_iso, "tier3_misexpressed_genes.csv"))),
+  gs("Isoform: misexpressed 12°C", iso_section, "exploratory", "tier3", "",
+     load_isoform_list_as_genes(file.path(t3_dir, "misexpressed/misexpressed_12C.tsv"))),
+  gs("Isoform: misexpressed 15°C", iso_section, "exploratory", "tier3", n2_flag,
+     load_isoform_list_as_genes(file.path(t3_dir, "misexpressed/misexpressed_15C.tsv"))),
+  gs("Isoform: misexpressed 18°C", iso_section, "exploratory", "tier3", n2_flag,
+     load_isoform_list_as_genes(file.path(t3_dir, "misexpressed/misexpressed_18C.tsv"))),
+  gs("Isoform: South-dominant (all temperatures)", iso_section, "exploratory", "tier3", wbias_flag,
+     load_csv_genes(file.path(fe_iso, "tier3_parent_like_S_genes.csv"))),
+  gs("Isoform: West-dominant (all temperatures)", iso_section, "exploratory", "tier3", wbias_flag,
+     load_csv_genes(file.path(fe_iso, "tier3_parent_like_W_genes.csv"))),
+  gs("Isoform: Tier 1 ∩ misexpressed", iso_section, "exploratory", "gene", "",
+     load_csv_genes(file.path(ti_iso, "tier1_tier3_misexpressed.csv")))
+)
+
+gene_sets <- bind_rows(gene_sets, pairwise_sets, isoform_sets)
 
 knitr::kable(
   gene_sets %>%
@@ -184,7 +213,7 @@ knitr::kable(
 
 ## Backgrounds
 
-Gene-level sets (Tier 1, Tier 2, Tier 2b, interaction genes and pairwise contrasts) were tested against all Trinity genes retained after expression filtering in the gene-level DESeq2 models. Tier 3 sets were derived from the isoform-level analysis and were tested against all Trinity genes represented by at least one isoform retained in the Tier 3 analysis. Note that "genes" here are Trinity gene clusters, not genome loci: several Trinity genes can correspond to the same genome locus, so the number of Trinity genes overestimates the number of loci (see the genome-locus summary in the pairwise contrast report). Enrichment is tested on the distinct human orthologs of these Trinity genes, which collapses such redundancy.
+All gene sets, including the Tier 3 hybrid inheritance sets (classified at gene level, see the gene-level Tier 3 report), were tested against all Trinity genes retained after expression filtering in the gene-level DESeq2 models (at least 10 reads in at least 2 samples). The exploratory isoform-level sets (genes with at least one isoform classified in the isoform-level Tier 3 analysis) were tested against all Trinity genes represented by at least one isoform retained in that analysis. Note that "genes" here are Trinity gene clusters, not genome loci: several Trinity genes can correspond to the same genome locus, so the number of Trinity genes overestimates the number of loci (see the genome-locus summary in the pairwise contrast report). Enrichment is tested on the distinct human orthologs of these Trinity genes, which collapses such redundancy.
 
 ```{r backgrounds}
 background_gene <- load_list(file.path(de_dir, "background_genes.tsv"))
@@ -293,21 +322,35 @@ GO (biological process, molecular function, cellular component) and KEGG enrichm
 ```{r run_enrichment}
 run_gost <- function(orthologs, background, set_name) {
 
-  gp <- tryCatch(
-    gost(
-      query             = orthologs,
-      organism          = "hsapiens",
-      sources           = c("GO:BP", "GO:MF", "GO:CC", "KEGG"),
-      correction_method = "fdr",
-      domain_scope      = "custom",
-      custom_bg         = background,
-      evcodes           = TRUE
-    ),
-    error = function(e) {
-      message("g:Profiler failed for ", set_name, ": ", conditionMessage(e))
-      NULL
-    }
-  )
+  # g:Profiler is a web service: retry a failed request, and stop if it keeps
+  # failing, so that a connection problem is never reported as "no enrichment".
+  # (gost() returns NULL without an error when nothing is significant.)
+  gp  <- NULL
+  err <- NULL
+  for (attempt in 1:3) {
+    err <- NULL
+    gp <- tryCatch(
+      gost(
+        query             = orthologs,
+        organism          = "hsapiens",
+        sources           = c("GO:BP", "GO:MF", "GO:CC", "KEGG"),
+        correction_method = "fdr",
+        domain_scope      = "custom",
+        custom_bg         = background,
+        evcodes           = TRUE
+      ),
+      error = function(e) {
+        err <<- conditionMessage(e)
+        NULL
+      }
+    )
+    if (is.null(err)) break
+    message("g:Profiler failed for ", set_name, " (attempt ", attempt, "): ", err)
+    Sys.sleep(15)
+  }
+  if (!is.null(err)) {
+    stop("g:Profiler failed three times for ", set_name, ": ", err)
+  }
 
   if (is.null(gp) || is.null(gp$result) || nrow(gp$result) == 0) {
     return(NULL)
@@ -339,7 +382,7 @@ enrichment_results <- enrichment_results %>%
 
 ```{r enrichment_summary}
 term_counts <- enrichment_results %>%
-  count(set, source) %>%
+  dplyr::count(set, source) %>%
   pivot_wider(names_from = source, values_from = n, values_fill = 0)
 
 top_terms <- enrichment_results %>%
@@ -420,6 +463,95 @@ for (sec in unique(main_sets$section)) {
 }
 ```
 
+## Vision genes and body length
+
+West-dominant genes at 12°C were enriched for visual perception and phototransduction. Because whole juveniles were sampled, differences in these genes may reflect variation among individuals in the proportion of eye tissue rather than regulatory differences (Montgomery & Mank 2016). To check this, an eye-gene score was computed for each individual: the mean z-score (across all 39 individuals) of log2 size-factor-normalized counts of the West-dominant 12°C genes whose orthologs drive the vision terms. The score was related to total length across all individuals and within 12°C. Note that the gene-level Tier 3 model already includes body length as a covariate (~ length + condition).
+
+```{r vision_length}
+# DESeq2 and readxl are called with :: so they do not mask dplyr functions
+vision_terms <- enrichment_results %>%
+  filter(set == "Tier 3 West-dominant 12°C",
+         str_detect(term_name, regex("visual perception|detection of light stimulus|phototransduction",
+                                     ignore_case = TRUE)))
+
+if (nrow(vision_terms) == 0) {
+  stop("No vision terms in the g:Profiler results for West-dominant 12°C genes; ",
+       "check the g:Profiler messages above (server problem or new data version).")
+}
+
+vision_orthologs <- unique(unlist(str_split(vision_terms$intersection, ",")))
+
+west_dominant_12 <- gene_sets$genes[[which(gene_sets$set == "Tier 3 West-dominant 12°C")]]
+
+vision_genes <- orth_map %>%
+  filter(gene_id %in% west_dominant_12, Preferred_name %in% vision_orthologs) %>%
+  distinct(gene_id, Preferred_name)
+
+# Size-factor-normalized counts of the expression-filtered genes (as in the DE models)
+counts_all <- read.table("data/DE/abundance_matrix.txt", header = TRUE,
+                         row.names = 1, check.names = FALSE)
+colnames(counts_all) <- sub(".*Melops", "", colnames(counts_all))
+counts_all <- round(pmax(as.matrix(counts_all), 0))
+counts_all <- counts_all[rownames(counts_all) %in% background_gene, ]
+
+size_factors <- DESeq2::estimateSizeFactorsForMatrix(counts_all)
+log_nc <- log2(sweep(counts_all[unique(vision_genes$gene_id), , drop = FALSE], 2, size_factors, "/") + 1)
+z <- t(scale(t(log_nc)))
+
+meta <- readxl::read_excel("data/sample_conditions_rnaseq.xlsx") %>%
+  transmute(sample      = sub("L", "", RNA_Later_ID),
+            RNA_Later_ID,
+            origin      = Origin,
+            temperature = `Temperature (celsius)`,
+            group       = RNAseqgroup,
+            length_mm   = `Total length (mm)`)
+
+vision_score <- tibble(sample = colnames(z), eye_gene_score = colMeans(z)) %>%
+  left_join(meta, by = "sample")
+
+score_12 <- vision_score %>%
+  filter(temperature == 12) %>%
+  mutate(origin = factor(origin, levels = c("S", "W", "H")))
+
+cor_all <- cor.test(vision_score$eye_gene_score, vision_score$length_mm)
+cor_12  <- cor.test(score_12$eye_gene_score, score_12$length_mm)
+lm_12   <- lm(eye_gene_score ~ length_mm + origin, data = score_12)
+
+knitr::kable(vision_genes %>% arrange(Preferred_name),
+             caption = paste(length(unique(vision_genes$gene_id)),
+                             "West-dominant 12°C genes with vision orthologs"))
+
+knitr::kable(
+  tibble(Comparison = c("All individuals", "12°C individuals"),
+         n          = c(nrow(vision_score), nrow(score_12)),
+         Pearson_r  = round(c(cor_all$estimate, cor_12$estimate), 2),
+         P          = signif(c(cor_all$p.value, cor_12$p.value), 2)),
+  caption = "Correlation between eye-gene score and total length"
+)
+
+knitr::kable(
+  as.data.frame(signif(summary(lm_12)$coefficients, 3)),
+  caption = "12°C individuals: eye-gene score ~ length + origin (reference: Southern)"
+)
+
+knitr::kable(
+  vision_score %>% arrange(group, eye_gene_score) %>%
+    mutate(eye_gene_score = round(eye_gene_score, 2)) %>%
+    select(RNA_Later_ID, group, length_mm, eye_gene_score),
+  caption = "Eye-gene score and total length per individual"
+)
+
+dir.create("results/figures/manuscript_data", recursive = TRUE, showWarnings = FALSE)
+write_csv(vision_score, "results/figures/manuscript_data/vision_score_length.csv")
+write_csv(
+  tibble(scope = c("all", "12C"),
+         r     = c(cor_all$estimate, cor_12$estimate),
+         p     = c(cor_all$p.value, cor_12$p.value),
+         n     = c(nrow(vision_score), nrow(score_12))),
+  "results/figures/manuscript_data/vision_score_length_stats.csv"
+)
+```
+
 ## Save results
 ```{r save_results}
 write_csv(
@@ -448,9 +580,9 @@ All results below refer to enrichment against the custom backgrounds (FDR < 0.05
 
 Three gene sets describe temperature responses shared by all origins:
 
-- the **core shared response** (5,479 genes): genes differentially expressed in at least one temperature contrast (15 vs 12°C, 18 vs 12°C or 18 vs 15°C) in each of the three origins;
-- the **shared 15 vs 12°C response** (3,384 genes): genes differentially expressed between 15°C and 12°C in all three origins;
-- **Tier 1** (503 genes): genes differentially expressed in all three temperature contrasts of the additive model, excluding genes with significant origin × temperature interactions.
+- the **core shared response** (5,817 genes): genes differentially expressed in at least one temperature contrast (15 vs 12°C, 18 vs 12°C or 18 vs 15°C) in each of the three origins;
+- the **shared 15 vs 12°C response** (3,683 genes): genes differentially expressed between 15°C and 12°C in all three origins;
+- **Tier 1** (599 genes): genes differentially expressed in all three temperature contrasts of the additive model, excluding genes with significant origin × temperature interactions.
 
 The core shared response and the shared 15 vs 12°C response were dominated by cell-cycle and DNA-replication processes (chromosome segregation, chromosome organization, DNA replication), RNA processing and splicing, and protein turnover (KEGG: spliceosome, proteasome, DNA replication, cell cycle). Warming therefore induced a common programme of cell proliferation, RNA processing and protein turnover in all origins. Tier 1, the stricter set of genes responding in every temperature contrast, showed only a weak signal, with small-molecule and amino-acid metabolic processes and extracellular-vesicle terms (FDR ≈ 0.01–0.05).
 
@@ -458,10 +590,10 @@ The core shared response and the shared 15 vs 12°C response were dominated by c
 
 Origin-specific temperature responses were assessed with the following gene sets:
 
-- **West-only 15 vs 12°C** (3,952 genes) and **South-only 15 vs 12°C** (3,741 genes): genes differentially expressed between 15°C and 12°C in one parental origin but not the other;
-- **West 18 vs 15°C** (4,157 genes) and **West-only 18 vs 15°C** (4,108 genes): genes differentially expressed between 18°C and 15°C in Western fish, and the subset not differentially expressed in Southern fish;
-- **South vs West at 18°C**, using all individuals (4,669 genes) and the subset robust to the exclusion of L1158 (404 genes; differentially expressed with and without L1158);
-- **South 18 vs 15°C** (668 genes; exploratory): the Southern "reversal" genes, strongly influenced by L1158.
+- **West-only 15 vs 12°C** (3,736 genes) and **South-only 15 vs 12°C** (3,710 genes): genes differentially expressed between 15°C and 12°C in one parental origin but not the other;
+- **West 18 vs 15°C** (4,204 genes) and **West-only 18 vs 15°C** (4,154 genes): genes differentially expressed between 18°C and 15°C in Western fish, and the subset not differentially expressed in Southern fish;
+- **South vs West at 18°C**, using all individuals (4,550 genes) and the subset robust to the exclusion of L1158 (432 genes; differentially expressed with and without L1158);
+- **South 18 vs 15°C** (688 genes; exploratory): the Southern "reversal" genes, strongly influenced by L1158.
 
 Western-specific temperature responses were characterized by extracellular-matrix organization, collagen fibril organization, cell adhesion and tissue and skeletal development, both during the first warming step (West-only 15 vs 12°C) and between 15°C and 18°C (West 18 vs 15°C and West-only 18 vs 15°C, which gave nearly identical results), where autophagy and integrin signalling were additionally enriched. Western fish therefore continued to remodel extracellular and tissue structure as temperature increased.
 
@@ -471,27 +603,29 @@ In contrast, the full South vs West 18°C set and the Southern reversal genes, b
 
 ## 3. Population divergence and local thermal adaptation
 
-- **Tier 2** (1,453 genes): genes differentially expressed between Southern and Western fish in the additive model, excluding interaction genes (constitutive divergence);
-- **Interaction genes** (977 genes): genes with a significant origin × temperature interaction;
-- **Tier 2b** (45 genes, 26 orthologs): genes differentially expressed between Southern and Western fish that also show a significant interaction (temperature-dependent divergence).
+- **Tier 2** (1,377 genes): genes differentially expressed between Southern and Western fish in the additive model, excluding interaction genes (constitutive divergence);
+- **Interaction genes** (963 genes): genes with a significant origin × temperature interaction;
+- **Tier 2b** (43 genes, 26 orthologs): genes differentially expressed between Southern and Western fish that also show a significant interaction (temperature-dependent divergence).
 
-Tier 2 was enriched for cytoplasmic translation and ribosomal components (KEGG: ribosome), together with branched-chain amino-acid (valine, leucine and isoleucine) degradation, consistent with constitutive differences in translational machinery between Southern and Western fish. Interaction genes were enriched for collagen fibril and extracellular-matrix organization, consistent with the Western-specific temperature response, and for mitotic cell cycle and DNA replication, which likely reflect the influence of L1158 on this gene set. Tier 2b showed no significant enrichment.
+Tier 2 was enriched for cytoplasmic translation and ribosomal components (KEGG: ribosome), together with branched-chain amino-acid (valine, leucine and isoleucine) degradation, consistent with constitutive differences in translational machinery between Southern and Western fish. Interaction genes were enriched for collagen fibril and extracellular-matrix organization, consistent with the Western-specific temperature response, and for mitotic cell cycle and DNA replication, which likely reflect the influence of L1158 on this gene set. Tier 2b showed no enriched GO terms, and only two KEGG pathways were marginally enriched (arginine and proline metabolism, glutathione metabolism; FDR = 0.04).
 
 ## 4. Hybrid inheritance
 
-Hybrid inheritance was tested with genes showing South-like or West-like expression in hybrids at 12°C (392 and 439 genes), where all origins were represented by five individuals, across all temperatures (936 and 3,067 genes), and with their overlaps with Tier 1 (24 South-like and 101 West-like genes).
+Hybrid inheritance was classified at gene level following Coolon et al. (2014) (see the gene-level Tier 3 report). At 12°C, where all origins were represented by five individuals, 235 genes were West-dominant (hybrids differed from Southern but not from Western fish) and 14 were South-dominant, too few to test.
 
-At 12°C, neither South-like nor West-like genes showed meaningful enrichment (at most one or two cellular-component or KEGG terms), indicating that parent-like inheritance was not concentrated in particular functions. Across all temperatures, West-like genes were enriched for cytoskeleton organization, catabolic processes, intracellular transport and extracellular vesicles, and South-like genes for structural cytoskeletal and cell-projection components. These combined sets should be interpreted with caution, because West-like classification is inflated at 15°C and 18°C by the small Southern sample size. Within Tier 1, South-like genes showed no enrichment, whereas West-like genes were enriched only for extracellular-vesicle components and amino-acid metabolism (KEGG: alanine, aspartate and glutamate metabolism, arginine biosynthesis, biosynthesis of amino acids).
+West-dominant genes at 12°C were strongly enriched for visual perception, detection of light stimulus and phototransduction (FDR = 4.4 × 10⁻¹³), photoreceptor cellular components and the KEGG phototransduction pathway; hybrids expressed these genes at higher levels than Southern fish. Because whole juveniles were sampled, such differences may reflect variation in the proportion of eye tissue rather than regulatory differences (Montgomery & Mank 2016). Expression of these genes decreased with body length across individuals (r = `r round(cor_all$estimate, 2)`, n = `r nrow(vision_score)`; see *Vision genes and body length*), but the difference between hybrids and Southern fish remained after accounting for body length in the DE model, possibly because length does not fully capture variation in the proportion of eye tissue among individuals.
+
+Sets combining all temperatures (2,033 West-dominant and 53 South-dominant genes) and their overlaps with Tier 1 (61 and 1 genes) are reported as exploratory. They consist mostly of genes classified at 18°C (1,787 West-dominant genes), where the West-dominant pattern depends on the 12°C-like Southern individual L1158 (3 West-dominant genes without it). Accordingly, these sets were enriched for mitotic cell cycle and DNA replication, the same terms as the South vs West 18°C genes influenced by L1158, and this is not interpreted as inheritance of Western expression. The 61 West-dominant Tier 1 genes were enriched for a few terms (JAK-STAT and prolactin signalling, skeletal system development).
 
 ## 5. Hybrid misexpression
 
-Misexpression was tested with genes misexpressed in hybrids at any temperature (727 genes), at each temperature separately (269, 256 and 279 genes at 12, 15 and 18°C), and with their overlaps with Tier 1 (17 genes) and Tier 2b (1 gene, listed rather than tested).
+At gene level, only 4 genes were misexpressed in hybrids (1, 2 and 1 at 12, 15 and 18°C), none of them in Tier 1 or Tier 2b, so misexpression could not be tested for enrichment.
 
-Misexpressed genes showed weak and diffuse enrichment: across temperatures, one biological-process term (actin filament-based movement) together with extracellular-vesicle, nucleotide-binding, motor-protein and amino-acid metabolism terms (cysteine and methionine, histidine). At 12°C, enrichment included a few transport, nucleotide-binding and amino-acid metabolism terms; at 15°C it was limited to a few KEGG pathways (focal adhesion, sulfur metabolism, cysteine and methionine metabolism); and no terms were enriched at 18°C. The 17 misexpressed Tier 1 genes showed only marginal enzyme-activity terms, and the single misexpressed Tier 2b gene corresponded to a CD81-like tetraspanin. Together, these results indicate that hybrid misexpression is distributed across diverse functions rather than concentrated in specific pathways.
+The exploratory isoform-level sets (genes with at least one classified isoform, tested against the isoform-level background) showed few and mostly unspecific terms. Genes with misexpressed isoforms (226 across temperatures) were enriched only for molecular-function terms, with at most four terms at individual temperatures; genes with West-dominant isoforms (3,655) for cytoskeleton organization, actin filament-based processes and cellular localization; and genes with South-dominant isoforms (1,281) for a few cellular-component, molecular-function and KEGG terms but no biological processes. Because most isoform-level calls reflect how reads were assigned among isoforms of the same gene rather than differences in gene expression (see the gene-level Tier 3 report), these sets are not interpreted.
 
 ## Summary
 
-Functional enrichment against custom backgrounds identified (i) a shared proliferation, RNA-processing and protein-turnover response to warming in all origins, (ii) continued extracellular-matrix and tissue remodelling in Western fish between 15°C and 18°C, (iii) consistent differences in translational machinery between Southern and Western fish that were robust to the exclusion of L1158 and also characterized constitutively divergent (Tier 2) genes, and (iv) diffuse, functionally unspecific hybrid inheritance and misexpression. Cell-cycle signals in gene sets defined by the Southern 18°C individuals largely reflect L1158.
+Functional enrichment against custom backgrounds identified (i) a shared proliferation, RNA-processing and protein-turnover response to warming in all origins, (ii) continued extracellular-matrix and tissue remodelling in Western fish between 15°C and 18°C, (iii) consistent differences in translational machinery between Southern and Western fish that were robust to the exclusion of L1158 and also characterized constitutively divergent (Tier 2) genes, and (iv) an enrichment of vision genes among West-dominant genes at 12°C that may partly reflect variation in the proportion of eye tissue in whole-body samples, and no functional signal of misexpression, which was rare at gene level. Cell-cycle signals in gene sets defined by the Southern 18°C individuals largely reflect L1158.
 
 ## Session Info
 ```{r session_info}

@@ -81,8 +81,11 @@ knitr::kable(sample_info, caption = "Sample metadata")
 # Ensure non-negative integer count
 abundance_matrix <- round(pmax(abundance_matrix, 0))  
 
-# Keep transcripts with total count ≥ 10 across all samples
-keep_genes <- rowSums(abundance_matrix) >= 10
+# Keep genes with at least 10 reads in at least 2 samples (2 = size of the
+# smallest group, Southern fish at 15 and 18 °C); same filter as all DE
+# reports (scripts/DE/DE_filters.R)
+source("scripts/DE/DE_filters.R")
+keep_genes <- expressed_rows(abundance_matrix, min_count = 10, min_samples = 2)
 abundance_matrix <- abundance_matrix[keep_genes, ]
 ```
 
@@ -127,7 +130,18 @@ dds_lrt_length_vs_add <- DESeq(
 res_length_vs_add <- results(dds_lrt_length_vs_add, alpha = 0.05)
 summary(res_length_vs_add)
 ```
-The likelihood ratio test comparing the additive model with and without length identified 7,046 genes for which body length explained significant variation. Because body length serves as a proxy for developmental stage, length was included as a covariate in all subsequent models. This ensures that observed effects in condition, additive, and interaction analyses reflect biological factors of interest rather than developmental differences.
+```{r prose_helpers, include=FALSE}
+# Helpers for numbers quoted in the text (so the prose updates with the results)
+fmt  <- function(x) format(x, big.mark = ",")
+nsig <- function(res) sum(res$padj < 0.05, na.rm = TRUE)
+pct_retained <- function(res) round(100 * nsig(res) / sum(!is.na(res$padj)), 1)
+vp <- function(f, col = "Interaction_with_breeders") varpart_comparison[[col]][varpart_comparison$Factor == f]
+ptab <- function(res) { keep <- res$baseMean > 10 & !is.na(res$pvalue)
+  c(n = sum(keep), obs = sum(res$pvalue[keep] < 0.001), exp = round(0.001 * sum(keep))) }
+genes_showed <- function(g) if (length(g) == 0) "No genes showed" else if (length(g) == 1) "One gene showed" else paste(length(g), "genes showed")
+```
+
+The likelihood ratio test comparing the additive model with and without length identified `r fmt(nsig(res_length_vs_add))` genes for which body length explained significant variation. Because body length serves as a proxy for developmental stage, length was included as a covariate in all subsequent models. This ensures that observed effects in condition, additive, and interaction analyses reflect biological factors of interest rather than developmental differences.
 
 
 ## Run DESeq2 for full model
@@ -222,7 +236,7 @@ print(totals_table)
 
 ```
 
-Relative to a length-only model, the additive model identified 23,144 genes and the interaction model 21,265 genes with significant effects of temperature and/or origin. Most genes (19,205) were detected by both models. A further 3,939 genes were detected only by the additive model, consistent with its greater statistical power for effects that are shared across origins, since it estimates fewer parameters (four rather than eight beyond length). Conversely, 2,060 genes were detected only by the interaction model, reflecting genes whose expression differs among specific origin–temperature combinations. The interaction vs additive comparison identified 977 genes (3.5% of genes retained after independent filtering) for which the interaction term significantly improved model fit; most of these (860) were also detected by both models relative to the length-only model.
+Relative to a length-only model, the additive model identified `r fmt(length(listInput$Add_vs_Length))` genes and the interaction model `r fmt(length(listInput$Inter_vs_Length))` genes with significant effects of temperature and/or origin. Most genes (`r fmt(length(intersect(listInput$Add_vs_Length, listInput$Inter_vs_Length)))`) were detected by both models. A further `r fmt(length(setdiff(listInput$Add_vs_Length, listInput$Inter_vs_Length)))` genes were detected only by the additive model, consistent with its greater statistical power for effects that are shared across origins, since it estimates fewer parameters (four rather than eight beyond length). Conversely, `r fmt(length(setdiff(listInput$Inter_vs_Length, listInput$Add_vs_Length)))` genes were detected only by the interaction model, reflecting genes whose expression differs among specific origin–temperature combinations. The interaction vs additive comparison identified `r fmt(nsig(res_inter_vs_add))` genes (`r pct_retained(res_inter_vs_add)`% of genes retained after independent filtering) for which the interaction term significantly improved model fit; most of these (`r fmt(length(Reduce(intersect, listInput)))`) were also detected by both models relative to the length-only model.
 
 
 # Variance partition
@@ -335,6 +349,16 @@ p_violin
 
 
 ```
+## Save variance partitioning results
+```{r save_variance_partition}
+# Per-gene variance fractions (used for Figure 2B by scripts/DE/figure_variance_partition.R)
+vp_dir <- "results/sample_clustering/model_selection"
+write_csv(as.data.frame(varPart_additive) %>% rownames_to_column("gene_id"),
+          file.path(vp_dir, "variance_partition_additive.csv"))
+write_csv(as.data.frame(varPart_interaction) %>% rownames_to_column("gene_id"),
+          file.path(vp_dir, "variance_partition_interaction.csv"))
+```
+
 Boxplots and violin plots show that temperature consistently explains the largest share of variance, whereas origin contributes little. The condition model, in which the nine origin–temperature groups were modelled as a single factor, was included as a reference for the total variance explained by experimental group.
 
 ## Length correlations
@@ -375,7 +399,7 @@ knitr::kable(
 )
 
 ```
-Model choice justification: Variance partitioning showed that temperature (~22–24%) and length (~8%) were the dominant sources of variance, whereas origin contributed little (~3%). The origin × temperature interaction explained ~6% of variance overall, and the likelihood ratio test identified 977 genes with significant interaction effects (3.5% of genes retained after independent filtering). Because the interaction term contributed modestly at the global level, the more parsimonious additive model was selected for downstream estimation of overall temperature and origin effects. In downstream analyses, gene sets were defined by combining additive-model results with the interaction genes identified here: genes with consistent temperature effects (Tier 1) or population differences (Tier 2) were retained only if they showed no significant interaction effect, whereas population-divergent genes with significant interaction effects were classified as Tier 2b (see Tier 1/2 differential expression report). Genes with significant interaction effects were also retained as a separate gene set to characterise population-specific responses to temperature, and the interaction model was used for pairwise contrasts among origins within temperatures and among temperatures within origins (see pairwise contrast report).
+Model choice justification: Variance partitioning showed that temperature (~22–24%) and length (~8%) were the dominant sources of variance, whereas origin contributed little (~3%). The origin × temperature interaction explained ~6% of variance overall, and the likelihood ratio test identified `r fmt(nsig(res_inter_vs_add))` genes with significant interaction effects (`r pct_retained(res_inter_vs_add)`% of genes retained after independent filtering). Because the interaction term contributed modestly at the global level, the more parsimonious additive model was selected for downstream estimation of overall temperature and origin effects. In downstream analyses, gene sets were defined by combining additive-model results with the interaction genes identified here: genes with consistent temperature effects (Tier 1) or population differences (Tier 2) were retained only if they showed no significant interaction effect, whereas population-divergent genes with significant interaction effects were classified as Tier 2b (see Tier 1/2 differential expression report). Genes with significant interaction effects were also retained as a separate gene set to characterise population-specific responses to temperature, and the interaction model was used for pairwise contrasts among origins within temperatures and among temperatures within origins (see pairwise contrast report).
 
 
 # Sample Clustering
@@ -430,6 +454,13 @@ p_mds <- ggplot(
   theme_minimal(base_size = 14)
 
 p_mds
+
+# Save MDS coordinates for the manuscript figure
+dir.create("results/figures/manuscript_data", recursive = TRUE, showWarnings = FALSE)
+write_csv(
+  mds_df %>% select(Sample, MDS1, MDS2, temperature, origin),
+  "results/figures/manuscript_data/mds_coordinates.csv"
+)
 
 ```
 
@@ -577,7 +608,7 @@ write.csv(
 )
 ```
 
-Male and female breeders were correlated with origin, temperature and length, because most breeders contributed only one or two offspring and were therefore represented in a single origin and often a single temperature treatment. Nevertheless, including breeders in the variance partitioning model left the variance explained by temperature (22.4%), origin (2.7%), the origin × temperature interaction (5.4%) and length (7.6%) virtually unchanged. Male breeders explained little variance (0.4%), whereas female breeders explained 5.5%, almost entirely at the expense of residual variance (61.7% to 56.1%). Because most female breeders contributed few offspring, this component may partly reflect individual-level variation rather than maternal effects alone. Overall, these results indicate that family structure did not confound the estimated effects of temperature and origin.
+Male and female breeders were correlated with origin, temperature and length, because most breeders contributed only one or two offspring and were therefore represented in a single origin and often a single temperature treatment. Nevertheless, including breeders in the variance partitioning model left the variance explained by temperature (`r vp("Temperature")`%), origin (`r vp("Origin")`%), the origin × temperature interaction (`r vp("Origin × temperature")`%) and length (`r vp("Length")`%) virtually unchanged. Male breeders explained little variance (`r vp("Male breeder")`%), whereas female breeders explained `r vp("Female breeder")`%, almost entirely at the expense of residual variance (`r vp("Residuals", "Interaction")`% to `r vp("Residuals")`%). Because most female breeders contributed few offspring, this component may partly reflect individual-level variation rather than maternal effects alone. Overall, these results indicate that family structure did not confound the estimated effects of temperature and origin.
 
 
 ## MDS of W435 offspring
@@ -636,7 +667,7 @@ hist(res_W435$pvalue[res_W435$baseMean > 10], breaks = 50,
 ```
 
 
-No genes showed a significant W435 paternal effect (likelihood ratio test, adjusted P < 0.05; minimum adjusted P = 0.050). Among the 33,512 genes with mean counts > 10, only 12 had raw P < 0.001, fewer than the 34 expected under the null hypothesis, and the p-value distribution showed no enrichment of small p-values (see comparison below). Consistent with the variance partitioning, in which male breeders explained 0.4% of expression variance, these results provide no evidence that the over-representation of W435 offspring drove the observed origin or inheritance patterns.
+`r genes_showed(W435_genes)` a significant W435 paternal effect (likelihood ratio test, adjusted P < 0.05; minimum adjusted P = `r signif(min(res_W435$padj, na.rm = TRUE), 2)`). Among the `r fmt(ptab(res_W435)["n"])` genes with mean counts > 10, only `r ptab(res_W435)["obs"]` had raw P < 0.001, fewer than the `r ptab(res_W435)["exp"]` expected under the null hypothesis, and the p-value distribution showed no enrichment of small p-values (see comparison below). Consistent with the variance partitioning, in which male breeders explained `r vp("Male breeder")`% of expression variance, these results provide no evidence that the over-representation of W435 offspring drove the observed origin or inheritance patterns.
 
 
 
@@ -675,7 +706,7 @@ hist(res_mat$pvalue[res_mat$baseMean > 10], breaks = 50,
      main = "Cross direction: p-values (baseMean > 10)", xlab = "p-value")
 ```
 
-No genes showed a significant effect of cross direction in hybrids (likelihood ratio test, adjusted P < 0.05; minimum adjusted P = 0.22). However, the p-value distribution showed a clear enrichment of small p-values: among the 33,512 genes with mean counts > 10, 86 had raw P < 0.001, compared with 34 expected under the null hypothesis (see comparison below). This indicates a weak but widespread effect of cross direction, distributed across many genes with small individual effects that the limited replication (7 vs 8 hybrids across three temperatures) could not resolve at the level of individual genes. This pattern is consistent with the variance partitioning, in which female breeders explained 5.5% of expression variance compared with 0.4% for male breeders. Because six of the seven hybrids with a Southern female breeder were also W435 offspring, paternal and maternal effects cannot be fully separated within hybrids; however, the absence of any W435 signal in the paternal test, which also included Western individuals, suggests that this signal is more likely maternal than paternal in origin.
+`r genes_showed(mat_genes)` a significant effect of cross direction in hybrids (likelihood ratio test, adjusted P < 0.05; minimum adjusted P = `r signif(min(res_mat$padj, na.rm = TRUE), 2)`). However, the p-value distribution showed a clear enrichment of small p-values: among the `r fmt(ptab(res_mat)["n"])` genes with mean counts > 10, `r ptab(res_mat)["obs"]` had raw P < 0.001, compared with `r ptab(res_mat)["exp"]` expected under the null hypothesis (see comparison below). This indicates a weak but widespread effect of cross direction, distributed across many genes with small individual effects that the limited replication (7 vs 8 hybrids across three temperatures) could not resolve at the level of individual genes. This pattern is consistent with the variance partitioning, in which female breeders explained `r vp("Female breeder")`% of expression variance compared with `r vp("Male breeder")`% for male breeders. Because six of the seven hybrids with a Southern female breeder were also W435 offspring, paternal and maternal effects cannot be fully separated within hybrids; however, the absence of any W435 signal in the paternal test, which also included Western individuals, suggests that this signal is more likely maternal than paternal in origin.
 
 ## Comparison of p-value enrichment between family tests
 ```{r family_pvalue_check}
@@ -692,20 +723,15 @@ for (test in names(family_tests)) {
 }
 ```
 
-Together, these analyses indicate that family structure did not confound the main effects of temperature and origin, and that the over-represented male breeder W435 had no detectable effect on gene expression. A weak, diffuse maternal (cross-direction) effect was detected in hybrids. Because cross direction was unevenly distributed among hybrid temperature groups (Southern female breeders: 1 of 5 hybrids at 12 °C, 4 of 5 at 15 °C, and 2 of 5 at 18 °C), this effect may contribute to differences among hybrid groups and should be considered when interpreting temperature-dependent patterns of hybrid inheritance.
+Together, these analyses indicate that family structure did not confound the main effects of temperature and origin, and that the over-represented male breeder W435 had at most a minimal effect on gene expression (`r length(W435_genes)` gene`r if (length(W435_genes) != 1) "s"` with a significant paternal effect). A weak, diffuse maternal (cross-direction) effect was detected in hybrids. Because cross direction was unevenly distributed among hybrid temperature groups (Southern female breeders: 1 of 5 hybrids at 12 °C, 4 of 5 at 15 °C, and 2 of 5 at 18 °C), this effect may contribute to differences among hybrid groups and should be considered when interpreting temperature-dependent patterns of hybrid inheritance.
 
 
 # Summary
 
-The likelihood ratio test comparing the additive model with and without length identified 6,900 genes where body size explained significant variation. Because body size serves as a proxy for developmental stage, we included length as a covariate in all subsequent models. This ensures that observed effects reflect biological factors of interest rather than developmental differences.
-The condition model explained the highest proportion of variance, reflecting its flexibility in treating each origin-temperature combination as a distinct group. However, this structure does not share information across conditions and is prone to overfitting, especially with limited replication.
-In contrast, the additive model explained substantial variance, particularly for temperature, and identified the largest number of significantly differentially expressed genes. This is supported by the MDS plot, which shows that samples primarily cluster by temperature, with less separation by origin — reinforcing the additive model’s ability to capture the dominant biological signal.
-LRT comparing the interaction model to the additive model revealed that only 977 genes (~0.6%) showed significantly improved fit when including the interaction term. These genes were considered candidates for origin-dependent temperature responses and were extracted for downstream analysis. Based on these results, the additive model was selected for global differential expression analysis.
-
-The likelihood ratio test comparing the additive model with and without length identified 7,046 genes for which body length explained significant variation. Because body length serves as a proxy for developmental stage, length was included as a covariate in all subsequent models.
-Relative to a length-only model, the additive model detected 23,144 genes, including 3,939 not detected by the interaction model, and captured the dominant temperature signal, consistent with the MDS plot showing that samples cluster primarily by temperature with weaker separation by origin. The likelihood ratio test comparing the interaction and additive models identified 977 genes (3.5% of genes retained after independent filtering) for which the interaction term significantly improved model fit. Given the modest global contribution of the interaction term (~6% of variance), the more parsimonious additive model was selected for downstream estimation of overall temperature and origin effects. In subsequent analyses, gene sets were defined by combining additive-model results with the interaction genes identified here (see Tier 1/2 differential expression report), and the interaction model was used for pairwise contrasts within origins and temperatures (see pairwise contrast report).
+The likelihood ratio test comparing the additive model with and without length identified `r fmt(nsig(res_length_vs_add))` genes for which body length explained significant variation. Because body length serves as a proxy for developmental stage, length was included as a covariate in all subsequent models.
+Relative to a length-only model, the additive model detected `r fmt(length(listInput$Add_vs_Length))` genes, including `r fmt(length(setdiff(listInput$Add_vs_Length, listInput$Inter_vs_Length)))` not detected by the interaction model, and captured the dominant temperature signal, consistent with the MDS plot showing that samples cluster primarily by temperature with weaker separation by origin. The likelihood ratio test comparing the interaction and additive models identified `r fmt(nsig(res_inter_vs_add))` genes (`r pct_retained(res_inter_vs_add)`% of genes retained after independent filtering) for which the interaction term significantly improved model fit. Given the modest global contribution of the interaction term (~6% of variance), the more parsimonious additive model was selected for downstream estimation of overall temperature and origin effects. In subsequent analyses, gene sets were defined by combining additive-model results with the interaction genes identified here (see Tier 1/2 differential expression report), and the interaction model was used for pairwise contrasts within origins and temperatures (see pairwise contrast report).
 Several individuals clustered outside their temperature treatment, most notably both Southern individuals reared at 18 °C, one of which (L1158) clustered with the 12 °C samples. Body size did not account for these positions.
-Family effects were evaluated because one Western male breeder (W435) sired 15 of the 39 individuals and hybrids originated from both cross directions. Including breeders in variance partitioning left the effects of temperature, origin, their interaction and length virtually unchanged. No paternal (W435) effect was detected, whereas a weak, diffuse effect of cross direction was detected, consistent with a modest maternal component.
+Family effects were evaluated because one Western male breeder (W435) sired 15 of the 39 individuals and hybrids originated from both cross directions. Including breeders in variance partitioning left the effects of temperature, origin, their interaction and length virtually unchanged. The paternal (W435) effect was limited to `r length(W435_genes)` gene`r if (length(W435_genes) != 1) "s"`, whereas a weak, diffuse effect of cross direction was detected, consistent with a modest maternal component.
 
 
 # Session Info

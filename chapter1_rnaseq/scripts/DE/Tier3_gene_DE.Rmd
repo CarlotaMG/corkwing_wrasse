@@ -1,0 +1,440 @@
+---
+title: "Hybrid Inheritance at Gene Level (Tier 3, gene level)"
+author: "Carlota Myhre de Gouveia"
+date: "`r format(Sys.Date(), '%Y-%m-%d')`"
+params:
+  min_count: 10     # filter: minimum reads per sample ...
+  min_samples: 2    # ... in at least this many samples (size of the smallest group)
+  min_detect: 3     # zero-group calls: samples with reads required in the other group
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: hide
+    toc_depth: 3
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+knitr::opts_knit$set(
+  root.dir   = here::here())
+```
+
+## Introduction
+
+This report classifies hybrid expression inheritance at the level of Trinity genes, using the classification of Coolon et al. (2014) (see "Classification" below); the isoform-level Tier 3 report ([Tier3_DE.Rmd](Tier3_DE.html)) uses the same rules. Trinity isoforms can represent splice variants, allelic variants or assembly fragments, and reads shared among similar isoforms are assigned with uncertainty. At isoform level, many South-dominant, West-dominant and misexpressed calls involve a single isoform with zero reads in every individual of one group, while the gene it belongs to is expressed in that group (see "Why isoform-level calls differ from gene-level calls" below). Such calls can reflect differences in isoform usage or in how reads are assigned among isoforms rather than differences in expression of the gene. Allelic variants could also produce this pattern (an isoform carrying a Western allele expressed in Western fish and hybrids but not in Southern fish). Summing the isoforms of each gene removes these effects, so that inheritance categories reflect differences in gene expression; the isoform-level results are kept for comparison.
+
+The gene-level counts, filters and model are the same as in the pairwise report ([pairwise_contrast.Rmd](pairwise_contrast.html)): genes with at least `r params$min_count` reads in at least `r params$min_samples` samples, and calls removed when one group has zero reads and the other group has reads in fewer than `r params$min_detect` individuals (both, for groups of two; see `scripts/DE/DE_filters.R`). Here these removed calls are treated as not differentially expressed.
+
+## Package Loading
+```{r packages}
+suppressPackageStartupMessages({
+  library(tidyverse)
+  library(DESeq2)
+  library(readxl)
+  library(here)
+})
+source("scripts/DE/DE_filters.R")
+```
+
+## Data Import
+```{r load_data}
+abundance_matrix <- read.table(
+  "data/DE/abundance_matrix.txt",
+  header = TRUE, row.names = 1, check.names = FALSE
+)
+colnames(abundance_matrix) <- sub(".*Melops", "", colnames(abundance_matrix))
+
+sample_info <- read_excel("data/sample_conditions_rnaseq.xlsx") %>%
+  mutate(
+    sample      = sub("L", "", RNA_Later_ID),
+    origin      = factor(Origin, levels = c("W", "H", "S")),
+    temperature = factor(`Temperature (celsius)`, levels = c(12, 15, 18)),
+    condition   = factor(RNAseqgroup, levels = c("W12", "W15", "W18",
+                                                 "H12", "H15", "H18",
+                                                 "S12", "S15", "S18")),
+    length      = scale(`Total length (mm)`)
+  ) %>%
+  dplyr::select(sample, origin, temperature, condition, length) %>%
+  arrange(match(sample, colnames(abundance_matrix)))
+
+stopifnot(identical(sample_info$sample, colnames(abundance_matrix)))
+abundance_matrix <- round(pmax(as.matrix(abundance_matrix), 0))
+
+knitr::kable(table(sample_info$condition), col.names = c("Group", "Individuals"))
+```
+
+## DESeq2 Model
+```{r deseq}
+fit_condition_model <- function(counts, info) {
+  dds <- DESeqDataSetFromMatrix(
+    countData = counts,
+    colData   = info,
+    design    = ~ length + condition
+  )
+  dds <- filter_expressed(dds, min_count = params$min_count, min_samples = params$min_samples)
+  DESeq(dds, quiet = TRUE)
+}
+
+dds <- fit_condition_model(abundance_matrix, sample_info)
+cat("Genes retained after filtering:", nrow(dds), "\n")
+```
+
+The condition model (~ length + condition) is a re-parameterization of the interaction model used in the pairwise report, so the contrasts between origins at each temperature are the same.
+
+## Classification
+
+Hybrid inheritance is classified following Coolon et al. (2014), as in Jacobs et al. (2024), from the differential expression of hybrids against each parent (adjusted p < 0.05). Differential expression between the parents is reported but is not used to assign categories:
+
+- **Conserved**: hybrids differ from neither parent.
+- **West-dominant / South-dominant**: hybrids differ from one parent but not the other (category codes `parent_like_W` / `parent_like_S`).
+- **Additive**: hybrids differ from both parents and lie between them.
+- **Misexpressed**: hybrids differ from both parents and lie outside the parental range, above (overdominant; code `transgressive_up`) or below it (underdominant; code `transgressive_down`).
+- **Other**: hybrids differ from both parents and equal one parental mean (rare).
+
+Differential expression: adjusted p < 0.05. Group means are DESeq2 size-factor normalized counts.
+
+```{r classification}
+# Contrast results with the zero-group rule; removed calls are treated as not DE (padj = 1)
+contrast_res <- function(dds, a, b) {
+  res <- results(dds, contrast = c("condition", a, b))
+  res <- drop_zero_group_calls(res, dds, a, b, min_detect = params$min_detect)
+  res$padj[res$zero_group_call] <- 1
+  res
+}
+
+classify_genes <- function(dds, temp) {
+  H <- paste0("H", temp); S <- paste0("S", temp); W <- paste0("W", temp)
+  HS <- contrast_res(dds, H, S)
+  HW <- contrast_res(dds, H, W)
+  SW <- contrast_res(dds, S, W)
+
+  nc   <- counts(dds, normalized = TRUE)
+  cond <- as.character(colData(dds)$condition)
+  meanH <- rowMeans(nc[, cond == H, drop = FALSE])
+  meanS <- rowMeans(nc[, cond == S, drop = FALSE])
+  meanW <- rowMeans(nc[, cond == W, drop = FALSE])
+
+  DE_HS <- HS$padj < 0.05
+  DE_HW <- HW$padj < 0.05
+  DE_SW <- SW$padj < 0.05
+
+  H_between <- (meanH > pmin(meanS, meanW)) & (meanH < pmax(meanS, meanW))
+  H_above   <- meanH > pmax(meanS, meanW)
+  H_below   <- meanH < pmin(meanS, meanW)
+
+  # Coolon et al. (2014): categories from hybrid vs each parent only
+  category <- rep("other", nrow(dds))
+  category[!DE_HS & !DE_HW]             <- "conserved"
+  category[!DE_HS & DE_HW]              <- "parent_like_S"   # South-dominant
+  category[DE_HS & !DE_HW]              <- "parent_like_W"   # West-dominant
+  both <- DE_HS & DE_HW
+  category[both & H_between]            <- "additive"
+  category[both & H_above]              <- "transgressive_up"    # overdominant
+  category[both & H_below]              <- "transgressive_down"  # underdominant
+  # Genes without a test result in a hybrid-parent contrast (independent filtering)
+  category[is.na(DE_HS) | is.na(DE_HW)] <- "not_tested"
+
+  tibble(
+    gene_id = rownames(dds), temperature = temp, category = category,
+    padj_HS = HS$padj, padj_HW = HW$padj, padj_SW = SW$padj,
+    log2FC_HS = HS$log2FoldChange, log2FC_HW = HW$log2FoldChange, log2FC_SW = SW$log2FoldChange,
+    meanH = meanH, meanS = meanS, meanW = meanW
+  )
+}
+
+gene_class <- bind_rows(lapply(c(12, 15, 18), function(t) classify_genes(dds, t)))
+
+misexpressed_categories <- c("transgressive_up", "transgressive_down")  # over- and underdominant
+
+summary_table <- gene_class %>%
+  mutate(group = case_when(
+    category %in% misexpressed_categories ~ "misexpressed",
+    TRUE ~ category
+  )) %>%
+  dplyr::count(temperature, group) %>%
+  pivot_wider(names_from = group, values_from = n, values_fill = 0)
+
+knitr::kable(summary_table, format.args = list(big.mark = ","),
+             caption = "Number of genes per inheritance category and temperature")
+
+knitr::kable(
+  gene_class %>% dplyr::filter(category %in% misexpressed_categories) %>%
+    dplyr::count(temperature, category) %>%
+    pivot_wider(names_from = category, values_from = n, values_fill = 0),
+  caption = "Misexpressed genes by position of hybrid expression relative to the parents"
+)
+```
+
+### Parental divergence and the share of each category
+```{r shares}
+shares <- gene_class %>%
+  dplyr::filter(padj_SW < 0.05) %>%
+  mutate(group = case_when(
+    category %in% misexpressed_categories ~ "misexpressed",
+    TRUE ~ category
+  )) %>%
+  dplyr::count(temperature, group) %>%
+  group_by(temperature) %>%
+  mutate(percent = round(100 * n / sum(n), 1)) %>%
+  ungroup()
+
+knitr::kable(shares, caption = "Inheritance categories among genes that differ between Southern and Western fish (parental divergence)")
+```
+
+## Power to detect misexpression
+Misexpression requires hybrids to differ significantly from both parents. To see whether the small number of misexpressed genes reflects an absence of hybrid expression outside the parental range or limited power to detect it, genes were counted in which mean hybrid expression lay at least twofold above or below both parental means (group means of log2 normalized counts + 1; genes with a mean normalized count of at least 20 across the three groups). For these genes, it was recorded whether most hybrids (all but at most one) lay beyond both parental means, and whether every hybrid lay beyond every parental individual.
+
+```{r power_misexpression}
+lnc <- log2(counts(dds, normalized = TRUE) + 1)
+nc  <- counts(dds, normalized = TRUE)
+cond <- as.character(colData(dds)$condition)
+
+power_check <- bind_rows(lapply(c(12, 15, 18), function(temp) {
+  H <- lnc[, cond == paste0("H", temp), drop = FALSE]
+  S <- lnc[, cond == paste0("S", temp), drop = FALSE]
+  W <- lnc[, cond == paste0("W", temp), drop = FALSE]
+  mH <- rowMeans(H); mS <- rowMeans(S); mW <- rowMeans(W)
+  hi <- pmax(mS, mW); lo <- pmin(mS, mW)
+  expressed <- (rowMeans(nc[, cond == paste0("H", temp), drop = FALSE]) +
+                rowMeans(nc[, cond == paste0("S", temp), drop = FALSE]) +
+                rowMeans(nc[, cond == paste0("W", temp), drop = FALSE])) / 3 >= 20
+  up <- expressed & (mH - hi >= 1)
+  dn <- expressed & (lo - mH >= 1)
+  most <- (up & rowSums(H > hi) >= ncol(H) - 1) | (dn & rowSums(H < lo) >= ncol(H) - 1)
+  parents <- cbind(S, W)
+  every <- (up & apply(H, 1, min) > apply(parents, 1, max)) |
+           (dn & apply(H, 1, max) < apply(parents, 1, min))
+  misexp <- gene_class$gene_id[gene_class$temperature == temp &
+                               gene_class$category %in% misexpressed_categories]
+  tibble(
+    Temperature = paste0(temp, "°C"),
+    `Expressed genes` = sum(expressed),
+    `Hybrid mean ≥ 2-fold outside both parents` = sum(up | dn),
+    `… with most hybrids beyond both parental means` = sum(most),
+    `… with every hybrid beyond every parental individual` = sum(every),
+    `Misexpressed (significant)` = length(misexp)
+  )
+}))
+
+knitr::kable(power_check, format.args = list(big.mark = ","),
+             caption = "Genes with hybrid mean expression at least twofold outside the parental range, and how many were significant")
+
+dir.create("results/figures/manuscript_data", recursive = TRUE, showWarnings = FALSE)
+write_csv(power_check, "results/figures/manuscript_data/tier3_gene_misexpression_power.csv")
+```
+
+For most of these genes, the shift in mean hybrid expression is shared by most hybrids, but individual parental fish overlap the hybrid range. With five individuals per group (two Southern individuals at 15°C and 18°C) and two significant contrasts required, few such differences reach significance. The small number of misexpressed genes therefore partly reflects limited power, and modest misexpression in more genes cannot be excluded.
+
+## Sensitivity to the Southern 18°C individual L1158
+One of the two Southern 18°C individuals (L1158) has a 12°C-like expression profile (see the expression trajectories report). The classification at 18°C is therefore repeated without L1158, with the Southern 18°C group represented by L1126 alone. With a single Southern individual, calls in which L1126 has zero reads are only kept if the other group has reads in at least `r params$min_detect` individuals, and calls in which only L1126 has reads are removed.
+
+```{r no1158}
+keep <- sample_info$sample != "1158"
+dds_no1158 <- fit_condition_model(abundance_matrix[, keep], sample_info[keep, ])
+class18_no1158 <- classify_genes(dds_no1158, 18)
+
+compare18 <- bind_rows(
+  gene_class %>% dplyr::filter(temperature == 18) %>% mutate(set = "all individuals"),
+  class18_no1158 %>% mutate(set = "without L1158")
+) %>%
+  mutate(group = if_else(category %in% misexpressed_categories, "misexpressed", category)) %>%
+  dplyr::count(set, group) %>%
+  pivot_wider(names_from = set, values_from = n, values_fill = 0)
+
+knitr::kable(compare18, format.args = list(big.mark = ","),
+             caption = "Inheritance categories at 18°C with and without L1158")
+```
+
+## Consistency across temperatures
+```{r overlap_temperatures}
+genes_in <- function(cats, temp) gene_class$gene_id[gene_class$category %in% cats & gene_class$temperature == temp]
+
+overlap_table <- function(cats, label) {
+  g12 <- genes_in(cats, 12); g15 <- genes_in(cats, 15); g18 <- genes_in(cats, 18)
+  tibble(
+    Category = label,
+    `12°C` = length(g12), `15°C` = length(g15), `18°C` = length(g18),
+    `12 & 15` = length(intersect(g12, g15)),
+    `12 & 18` = length(intersect(g12, g18)),
+    `15 & 18` = length(intersect(g15, g18)),
+    `All three` = length(Reduce(intersect, list(g12, g15, g18))),
+    `Any temperature` = length(unique(c(g12, g15, g18)))
+  )
+}
+
+knitr::kable(bind_rows(
+  overlap_table(misexpressed_categories, "Misexpressed"),
+  overlap_table("parent_like_S", "South-dominant"),
+  overlap_table("parent_like_W", "West-dominant"),
+  overlap_table("additive", "Additive")
+), caption = "Genes per category at each temperature and their overlap between temperatures")
+```
+
+## Intersections with Tier 1 and Tier 2b
+```{r tiers}
+tier1  <- read_csv("results/functional_enrichment/tier1_shared_temperature_response/tier1_shared_temperature_genes.csv",
+                   show_col_types = FALSE)[[1]]
+tier2b <- read_csv("results/functional_enrichment/tier2_pop_divergence/tier2b_local_adaptation/tier2b_local_adaptation_candidates.csv",
+                   show_col_types = FALSE)[[1]]
+
+any_temp <- function(cats) unique(gene_class$gene_id[gene_class$category %in% cats])
+
+knitr::kable(tibble(
+  Category = c("Misexpressed", "South-dominant", "West-dominant", "Additive"),
+  `Genes (any temperature)` = sapply(list(misexpressed_categories, "parent_like_S", "parent_like_W", "additive"),
+                                     function(c) length(any_temp(c))),
+  !!paste0("In Tier 1 (n = ", length(tier1), ")") := sapply(list(misexpressed_categories, "parent_like_S", "parent_like_W", "additive"),
+                                 function(c) length(intersect(any_temp(c), tier1))),
+  !!paste0("In Tier 2b (n = ", length(tier2b), ")") := sapply(list(misexpressed_categories, "parent_like_S", "parent_like_W", "additive"),
+                                 function(c) length(intersect(any_temp(c), tier2b)))
+), caption = "Overlap of inheritance categories (any temperature) with Tier 1 and Tier 2b")
+```
+
+## Comparison with the isoform-level analysis
+```{r compare_isoform}
+iso_dir <- "results/DE/tier3_DE"
+iso_genes <- function(path) unique(sub("_i\\d+$", "", read_lines(path)))
+
+comparison <- map_dfr(c(12, 15, 18), function(t) {
+  iso_mis <- iso_genes(file.path(iso_dir, "misexpressed", paste0("misexpressed_", t, "C.tsv")))
+  iso_S   <- iso_genes(file.path(iso_dir, "parent_like", paste0("parent_like_S_", t, "C.tsv")))
+  iso_W   <- iso_genes(file.path(iso_dir, "parent_like", paste0("parent_like_W_", t, "C.tsv")))
+  g_mis <- genes_in(misexpressed_categories, t)
+  g_S   <- genes_in("parent_like_S", t)
+  g_W   <- genes_in("parent_like_W", t)
+  tibble(
+    Temperature = paste0(t, "°C"),
+    Category = c("Misexpressed", "South-dominant", "West-dominant"),
+    `Genes (isoform level)` = c(length(iso_mis), length(iso_S), length(iso_W)),
+    `Genes (gene level)`    = c(length(g_mis), length(g_S), length(g_W)),
+    `In both`               = c(length(intersect(iso_mis, g_mis)),
+                                length(intersect(iso_S, g_S)),
+                                length(intersect(iso_W, g_W)))
+  )
+})
+knitr::kable(comparison, caption = "Genes classified at isoform level (genes containing at least one classified isoform) and at gene level")
+```
+
+### Why isoform-level calls differ from gene-level calls
+For each South-dominant, West-dominant and misexpressed isoform (isoform-level report), this checks (1) whether the isoform had zero reads in every individual of one of the three groups compared at that temperature, and if so (2) whether the gene it belongs to (sum of its isoforms) had reads in every individual of that group. It also checks (3) whether any gene had misexpressed isoforms deviating in opposite directions in hybrids (one above and one below the parental mean), as expected if summing isoforms had hidden a switch between them. Means are counts per million.
+
+```{r isoform_zero_groups}
+iso_counts_file <- "results/assembly/trinity/abundance_estimation/compiled_abundance/abundance_matrix_isoforms.isoform.counts.matrix"
+iso_raw <- read.delim(iso_counts_file, header = TRUE, sep = "\t", check.names = FALSE)
+rownames(iso_raw) <- iso_raw[[1]]
+iso_raw <- iso_raw[, -1]
+iso_raw <- iso_raw[, !colnames(iso_raw) %in% "abundance_estimation"]
+colnames(iso_raw) <- sub(".*Melops", "", colnames(iso_raw))
+iso_counts <- as.matrix(iso_raw[, sample_info$sample])
+storage.mode(iso_counts) <- "numeric"
+
+gene_counts <- abundance_matrix[, sample_info$sample]
+iso_cpm <- t(t(iso_counts) / colSums(iso_counts, na.rm = TRUE)) * 1e6
+cond <- as.character(sample_info$condition)
+
+iso_check <- map_dfr(c(12, 15, 18), function(t) {
+  groups <- paste0(c("H", "S", "W"), t)
+  files <- c(Misexpressed = file.path(iso_dir, "misexpressed", paste0("misexpressed_", t, "C.tsv")),
+             `South-dominant` = file.path(iso_dir, "parent_like", paste0("parent_like_S_", t, "C.tsv")),
+             `West-dominant` = file.path(iso_dir, "parent_like", paste0("parent_like_W_", t, "C.tsv")))
+  map_dfr(names(files), function(cat) {
+    iso <- intersect(read_lines(files[[cat]]), rownames(iso_counts))
+    gene <- sub("_i\\d+$", "", iso)
+    zero_group <- sapply(groups, function(g) rowSums(iso_counts[iso, cond == g, drop = FALSE] > 0) == 0)
+    zero_group <- matrix(zero_group, nrow = length(iso), dimnames = list(iso, groups))
+    gene_in_group <- sapply(groups, function(g) {
+      gc <- gene_counts[match(gene, rownames(gene_counts)), cond == g, drop = FALSE]
+      rowSums(gc > 0) == sum(cond == g)
+    })
+    gene_in_group <- matrix(gene_in_group, nrow = length(iso), dimnames = list(iso, groups))
+    has_zero <- rowSums(zero_group) > 0
+    gene_expr <- rowSums(zero_group & !gene_in_group) == 0 & has_zero
+    opposite <- NA_integer_
+    if (cat == "Misexpressed" && length(iso) > 0) {
+      m <- sapply(groups, function(g) rowMeans(iso_cpm[iso, cond == g, drop = FALSE]))
+      m <- matrix(m, nrow = length(iso), dimnames = list(iso, groups))
+      dir <- sign(m[, 1] - (m[, 2] + m[, 3]) / 2)
+      opposite <- sum(tapply(dir, gene, function(d) any(d > 0) && any(d < 0)))
+    }
+    tibble(Temperature = paste0(t, "°C"), Category = cat,
+           Isoforms = length(iso),
+           `Zero reads in one group (%)` = round(100 * mean(has_zero), 1),
+           `Of these, gene expressed in that group (%)` = round(100 * sum(gene_expr) / max(1, sum(has_zero)), 1),
+           `Genes with opposite misexpressed isoforms` = opposite)
+  })
+})
+knitr::kable(iso_check, caption = "Isoform-level calls: isoforms without reads in one group, and expression of their gene in that group")
+```
+
+## Figure data
+Counts of genes per inheritance category at each temperature, including 18°C without L1158, and the gene- vs isoform-level comparison above. The manuscript figure is drawn from these tables by `scripts/DE/figure_inheritance_gene.R`.
+
+```{r figure_data}
+fig_data_dir <- "results/figures/manuscript_data"
+dir.create(fig_data_dir, recursive = TRUE, showWarnings = FALSE)
+
+gene_category_counts <- bind_rows(
+  gene_class %>% mutate(set = as.character(temperature)),
+  class18_no1158 %>% mutate(set = "18_no1158")
+) %>%
+  dplyr::filter(category != "not_tested") %>%
+  dplyr::count(set, category, name = "n_genes")
+
+write_csv(gene_category_counts, file.path(fig_data_dir, "tier3_gene_category_counts.csv"))
+write_csv(comparison, file.path(fig_data_dir, "tier3_gene_vs_isoform_counts.csv"))
+
+gene_category_counts %>%
+  dplyr::filter(!category %in% c("conserved", "other")) %>%
+  mutate(set = factor(set, levels = c("12", "15", "18", "18_no1158"),
+                      labels = c("12°C", "15°C", "18°C", "18°C\nwithout L1158"))) %>%
+  ggplot(aes(set, n_genes, fill = category)) +
+  geom_col(width = 0.65) +
+  labs(x = NULL, y = "Number of genes", fill = NULL,
+       title = "Dominant, additive and misexpressed genes") +
+  theme_classic(base_size = 12)
+```
+
+## Export
+```{r export}
+out_dir <- "results/DE/tier3_gene_DE"
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+
+write_csv(gene_class, file.path(out_dir, "gene_inheritance_classification.csv"))
+write_csv(class18_no1158, file.path(out_dir, "gene_inheritance_classification_18C_no1158.csv"))
+write_csv(summary_table, file.path(out_dir, "gene_inheritance_summary.csv"))
+
+for (t in c(12, 15, 18)) {
+  write_lines(genes_in(misexpressed_categories, t), file.path(out_dir, paste0("misexpressed_", t, "C.tsv")))
+  write_lines(genes_in("parent_like_S", t),         file.path(out_dir, paste0("parent_like_S_", t, "C.tsv")))
+  write_lines(genes_in("parent_like_W", t),         file.path(out_dir, paste0("parent_like_W_", t, "C.tsv")))
+}
+
+# Tier 3 gene sets used by the downstream reports (pairwise contrasts, functional
+# enrichment, expression trajectories, annotation): genes in each category at any
+# temperature, and their intersections with Tier 1 and Tier 2b. The isoform-level
+# versions are kept in *_isoform folders (written by Tier3_DE.Rmd).
+fe_dir <- "results/functional_enrichment"
+dir.create(file.path(fe_dir, "tier3_hybrid_inheritance"), recursive = TRUE, showWarnings = FALSE)
+dir.create(file.path(fe_dir, "tier_intersections"), recursive = TRUE, showWarnings = FALSE)
+
+t3_mis <- any_temp(misexpressed_categories)
+t3_S   <- any_temp("parent_like_S")
+t3_W   <- any_temp("parent_like_W")
+
+write_csv(tibble(gene_id = t3_mis), file.path(fe_dir, "tier3_hybrid_inheritance", "tier3_misexpressed_genes.csv"))
+write_csv(tibble(gene_id = t3_S),   file.path(fe_dir, "tier3_hybrid_inheritance", "tier3_parent_like_S_genes.csv"))
+write_csv(tibble(gene_id = t3_W),   file.path(fe_dir, "tier3_hybrid_inheritance", "tier3_parent_like_W_genes.csv"))
+
+write_csv(tibble(gene_id = intersect(tier1,  t3_mis)), file.path(fe_dir, "tier_intersections", "tier1_tier3_misexpressed.csv"))
+write_csv(tibble(gene_id = intersect(tier1,  t3_S)),   file.path(fe_dir, "tier_intersections", "tier1_tier3_parent_like_S.csv"))
+write_csv(tibble(gene_id = intersect(tier1,  t3_W)),   file.path(fe_dir, "tier_intersections", "tier1_tier3_parent_like_W.csv"))
+write_csv(tibble(gene_id = intersect(tier2b, t3_mis)), file.path(fe_dir, "tier_intersections", "tier2b_tier3_misexpressed.csv"))
+write_csv(tibble(gene_id = intersect(tier2b, t3_S)),   file.path(fe_dir, "tier_intersections", "tier2b_tier3_parent_like_S.csv"))
+write_csv(tibble(gene_id = intersect(tier2b, t3_W)),   file.path(fe_dir, "tier_intersections", "tier2b_tier3_parent_like_W.csv"))
+```
+
+## Session Info
+```{r session}
+sessionInfo()
+```

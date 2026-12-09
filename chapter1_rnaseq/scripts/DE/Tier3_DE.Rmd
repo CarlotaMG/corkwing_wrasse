@@ -127,12 +127,11 @@ colnames(tpm_matrix)       <- sample_info$sample
 abund_num <- as.matrix(abundance_matrix)
 tpm_num   <- as.matrix(tpm_matrix)
 
-# Filtering rules
-keep_counts <- rowSums(abund_num) >= 10
-keep_tpm    <- rowSums(tpm_num >= 1) >= 2
-
-# Combined filter
-keep <- keep_counts & keep_tpm
+# Filtering rule shared with all gene-level analyses (scripts/DE/DE_filters.R):
+# at least 10 reads in at least 2 samples (2 = size of the smallest group,
+# Southern fish at 15 and 18 °C)
+source("scripts/DE/DE_filters.R")
+keep <- expressed_rows(abund_num, min_count = 10, min_samples = 2)
 
 # Apply filter
 abundance_matrix <- abundance_matrix[keep, ]
@@ -199,6 +198,10 @@ for (t in temps) {
   message("\nRunning contrast: ", cond_H, " vs ", cond_S)
   
   res_HS <- results(dds, contrast = c("condition", cond_H, cond_S))
+  # Calls driven by one or two individuals when the other group has zero reads
+  # are treated as not differentially expressed (see scripts/DE/DE_filters.R)
+  res_HS <- drop_zero_group_calls(res_HS, dds, cond_H, cond_S, min_detect = 3)
+  res_HS$padj[res_HS$zero_group_call] <- 1
   res_HS_shrunk <- lfcShrink(dds, contrast = c("condition", cond_H, cond_S),
                              res = res_HS, type = "ashr")
   
@@ -217,6 +220,10 @@ for (t in temps) {
   message("Running contrast: ", cond_H, " vs ", cond_W)
   
   res_HW <- results(dds, contrast = c("condition", cond_H, cond_W))
+  # Calls driven by one or two individuals when the other group has zero reads
+  # are treated as not differentially expressed (see scripts/DE/DE_filters.R)
+  res_HW <- drop_zero_group_calls(res_HW, dds, cond_H, cond_W, min_detect = 3)
+  res_HW$padj[res_HW$zero_group_call] <- 1
   res_HW_shrunk <- lfcShrink(dds, contrast = c("condition", cond_H, cond_W),
                              res = res_HW, type = "ashr")
   
@@ -235,6 +242,10 @@ for (t in temps) {
   message("Running parental contrast: ", cond_S, " vs ", cond_W)
   
   res_SW <- results(dds, contrast = c("condition", cond_S, cond_W))
+  # Calls driven by one or two individuals when the other group has zero reads
+  # are treated as not differentially expressed (see scripts/DE/DE_filters.R)
+  res_SW <- drop_zero_group_calls(res_SW, dds, cond_S, cond_W, min_detect = 3)
+  res_SW$padj[res_SW$zero_group_call] <- 1
   res_SW_shrunk <- lfcShrink(dds, contrast = c("condition", cond_S, cond_W),
                              res = res_SW, type = "ashr")
   
@@ -335,30 +346,16 @@ classify_expression <- function(temp) {
   # Initialize category
   category <- rep("other", nrow(DE))
   
-  # Normal inheritance
-  conserved <- notDE_HS & notDE_HW & !DE_SW
-  additive  <- DE_SW & notDE_HS & notDE_HW & H_between
+  # Coolon et al. (2014): categories from hybrid vs each parent only;
+  # DE between the parents (DE_SW) is not used to assign categories
+  category[notDE_HS & notDE_HW] <- "conserved"
+  category[notDE_HS & DE_HW]    <- "parent_like_S"   # South-dominant
+  category[DE_HS & notDE_HW]    <- "parent_like_W"   # West-dominant
   
-  parent_like_S <- DE_SW & notDE_HS & DE_HW
-  parent_like_W <- DE_SW & notDE_HW & DE_HS
-  
-  category[conserved]       <- "conserved"
-  category[additive]        <- "additive"
-  category[parent_like_S]   <- "parent_like_S"
-  category[parent_like_W]   <- "parent_like_W"
-  
-  # Misexpression
-  misexpressed <- DE_HS & DE_HW
-  
-  within_mis <- misexpressed & H_between
-  trans_up   <- misexpressed & H_above
-  trans_down <- misexpressed & H_below
-  
-  category[within_mis] <- "within_range_misexpressed"
-  category[trans_up]   <- "transgressive_up"
-  category[trans_down] <- "transgressive_down"
-  
-  category[misexpressed & !(within_mis | trans_up | trans_down)] <- "misexpression_other"
+  both <- DE_HS & DE_HW
+  category[both & H_between] <- "additive"
+  category[both & H_above]   <- "transgressive_up"    # overdominant (misexpressed)
+  category[both & H_below]   <- "transgressive_down"  # underdominant (misexpressed)
   
   DE$category    <- category
   DE$temperature <- temp
@@ -1077,13 +1074,13 @@ DT::datatable(
 ```{r save_tier3_genes, echo=FALSE, results='hide'}
 # Save Tier 3 gene sets
 write_csv(data.frame(gene_id = misexpressed),
-          "results/functional_enrichment/tier3_hybrid_inheritance/tier3_misexpressed_genes.csv")
+          "results/functional_enrichment/tier3_hybrid_inheritance_isoform/tier3_misexpressed_genes.csv")
 
 write_csv(data.frame(gene_id = parent_like_S),
-          "results/functional_enrichment/tier3_hybrid_inheritance/tier3_parent_like_S_genes.csv")
+          "results/functional_enrichment/tier3_hybrid_inheritance_isoform/tier3_parent_like_S_genes.csv")
 
 write_csv(data.frame(gene_id = parent_like_W),
-          "results/functional_enrichment/tier3_hybrid_inheritance/tier3_parent_like_W_genes.csv")
+          "results/functional_enrichment/tier3_hybrid_inheritance_isoform/tier3_parent_like_W_genes.csv")
 ```
 
 ### Intersections with Tier 1 and Tier 2b
@@ -1127,15 +1124,51 @@ DT::datatable(
 Of the Tier 1 genes, `r length(tier1_misexpressed)` were misexpressed in hybrids at one or more temperatures, `r length(tier1_parent_like_S)` showed South-like and `r length(tier1_parent_like_W)` West-like inheritance. Of the Tier 2b genes (thermal local adaptation candidates), `r length(tier2b_misexpressed)` was misexpressed, `r length(tier2b_parent_like_S)` showed South-like and `r length(tier2b_parent_like_W)` West-like inheritance. Because parent-like calls at 15°C and 18°C are biased towards West-like inheritance by the small Southern sample size (see robustness analysis below), the parent-like intersections should be interpreted with caution, whereas the misexpressed intersections are robust to Southern sample size.
 
 ```{r save_intersections, echo=FALSE, results='hide'}
-write_csv(tibble(gene_id = tier1_misexpressed),  "results/functional_enrichment/tier_intersections/tier1_tier3_misexpressed.csv")
-write_csv(tibble(gene_id = tier1_parent_like_S), "results/functional_enrichment/tier_intersections/tier1_tier3_parent_like_S.csv")
-write_csv(tibble(gene_id = tier1_parent_like_W), "results/functional_enrichment/tier_intersections/tier1_tier3_parent_like_W.csv")
+write_csv(tibble(gene_id = tier1_misexpressed),  "results/functional_enrichment/tier_intersections_isoform/tier1_tier3_misexpressed.csv")
+write_csv(tibble(gene_id = tier1_parent_like_S), "results/functional_enrichment/tier_intersections_isoform/tier1_tier3_parent_like_S.csv")
+write_csv(tibble(gene_id = tier1_parent_like_W), "results/functional_enrichment/tier_intersections_isoform/tier1_tier3_parent_like_W.csv")
 
-write_csv(tibble(gene_id = tier2b_misexpressed),  "results/functional_enrichment/tier_intersections/tier2b_tier3_misexpressed.csv")
-write_csv(tibble(gene_id = tier2b_parent_like_S), "results/functional_enrichment/tier_intersections/tier2b_tier3_parent_like_S.csv")
-write_csv(tibble(gene_id = tier2b_parent_like_W), "results/functional_enrichment/tier_intersections/tier2b_tier3_parent_like_W.csv")
+write_csv(tibble(gene_id = tier2b_misexpressed),  "results/functional_enrichment/tier_intersections_isoform/tier2b_tier3_misexpressed.csv")
+write_csv(tibble(gene_id = tier2b_parent_like_S), "results/functional_enrichment/tier_intersections_isoform/tier2b_tier3_parent_like_S.csv")
+write_csv(tibble(gene_id = tier2b_parent_like_W), "results/functional_enrichment/tier_intersections_isoform/tier2b_tier3_parent_like_W.csv")
 ```
 
+
+### Misexpression rates in all focal gene sets
+
+```{r misexpression_rates_gene_sets}
+tier2_genes <- read.csv(
+  "results/functional_enrichment/tier2_pop_divergence/tier2_pop_divergence_genes.csv",
+  header = TRUE
+)$gene_id
+
+interaction_genes <- read.csv(
+  "results/DE/interaction_effects/significant_interaction_genes.csv",
+  header = TRUE
+)$gene_id
+
+focal_sets <- list(
+  "Tier 1"            = tier1_genes,
+  "Tier 2"            = tier2_genes,
+  "Interaction genes" = interaction_genes,
+  "Tier 2b"           = tier2b_genes
+)
+
+misexpression_rates <- data.frame(
+  Gene_set     = names(focal_sets),
+  Genes        = sapply(focal_sets, length),
+  Misexpressed = sapply(focal_sets, function(g) length(intersect(g, misexpressed)))
+) %>%
+  mutate(Percent = round(100 * Misexpressed / Genes, 1))
+
+knitr::kable(
+  misexpression_rates,
+  row.names = FALSE,
+  caption = "Genes misexpressed in hybrids at one or more temperatures in each focal gene set"
+)
+```
+
+Misexpressed genes occurred at similarly low rates in all focal gene sets (`r min(misexpression_rates$Percent)`–`r max(misexpression_rates$Percent)`%; Tier 1, `r misexpression_rates$Misexpressed[1]` of `r misexpression_rates$Genes[1]`; Tier 2, `r misexpression_rates$Misexpressed[2]` of `r format(misexpression_rates$Genes[2], big.mark = ",")`; interaction genes, `r misexpression_rates$Misexpressed[3]` of `r misexpression_rates$Genes[3]`; Tier 2b, `r misexpression_rates$Misexpressed[4]` of `r misexpression_rates$Genes[4]`).
 
 ## Long-format table of all intersected genes
 ```{r}
@@ -1159,6 +1192,8 @@ DT::datatable(
 ```
 
 ## Robustness: effect of Southern sample size on inheritance classification
+
+**Note (9 Dec 2026):** this downsampling was run before the current expression filter (at least 10 reads in at least 2 samples, plus the zero-group rule) and was not repeated, because the isoform-level classification is kept only for comparison with the gene-level analysis. Its numbers, including those of its reference analysis with all five Southern individuals, therefore differ slightly from the main results of this report. At the gene level, sample-size effects are evaluated with the Western downsampling in the pairwise contrast report.
 
 At 15°C and 18°C only two Southern individuals were available. To test whether this reduced sample size alone could bias inheritance classification, the 12°C classification was repeated after removing three of the five Southern individuals reared at 12°C from the full dataset, for all ten possible pairs of retained individuals, using the same model and classification criteria as the main analysis. Because of computational demands, this analysis was run separately (`scripts/DE/downsample_S12_fullmodel.R`), and its results are summarised here.
 
@@ -1208,14 +1243,31 @@ Retaining only two Southern individuals increased the number of isoforms differi
 
 Most isoforms were classified as conserved at all temperatures, indicating that hybrid expression rarely differed from either parental population. Additive inheritance was rare except at 18°C, where it coincided with a marked increase in parental divergence.
 
-Misexpression was uncommon and predominantly transgressive, with hybrid expression lying outside the parental range; within-range misexpression was nearly absent. The number of misexpressed genes remained relatively stable across temperatures, and the limited overlap of misexpressed genes among temperatures indicates that distinct genes were misexpressed at each temperature rather than a fixed set of genes. The downsampling analysis showed that the number of misexpressed isoforms was similar when two (166–291) or five (277) Southern individuals were sampled, indicating that the extent of misexpression was robust to the number of Southern individuals.
+Misexpression was uncommon and predominantly transgressive, with hybrid expression lying outside the parental range; within-range misexpression was nearly absent. The number of misexpressed genes remained relatively stable across temperatures, and the limited overlap of misexpressed genes among temperatures indicates that distinct genes were misexpressed at each temperature rather than a fixed set of genes. In the earlier downsampling run (before the current filter), the number of misexpressed isoforms was similar when two (166–291) or five (277) Southern individuals were sampled, indicating that the extent of misexpression was robust to the number of Southern individuals.
 
-At 12°C, where all origins were represented by five individuals, West-like and South-like inheritance were similarly frequent (53% West-like among parent-like isoforms), providing no evidence for dominance of either parental population. At 15°C and 18°C, parent-like inheritance was strongly biased towards West-like expression (84% and 83%). However, the downsampling analysis showed that a comparable bias (75–87% West-like) arose at 12°C when only two Southern individuals were retained. The predominance of West-like inheritance at 15°C and 18°C can therefore be explained by the reduced Southern sample size alone and should not be interpreted as preferential inheritance of Western expression. South-like inheritance was least frequent at 15°C, coinciding with the lowest number of isoforms differing between parental populations at this temperature.
+```{r west_share_helper, include=FALSE}
+ws <- function(t) { w <- sum(DE_all$temperature == t & DE_all$category == "parent_like_W")
+  s <- sum(DE_all$temperature == t & DE_all$category == "parent_like_S"); round(100 * w / (w + s)) }
+```
+
+At 12°C, where all origins were represented by five individuals, West-like and South-like inheritance were similarly frequent (`r ws(12)`% West-like among parent-like isoforms), providing no evidence for strong dominance of either parental population. At 15°C and 18°C, parent-like inheritance was strongly biased towards West-like expression (`r ws(15)`% and `r ws(18)`%). However, the earlier downsampling run showed that a comparable bias (75–87% West-like) arose at 12°C when only two Southern individuals were retained. The predominance of West-like inheritance at 15°C and 18°C can therefore be explained by the reduced Southern sample size alone and should not be interpreted as preferential inheritance of Western expression. South-like inheritance was least frequent at 15°C, coinciding with the lowest number of isoforms differing between parental populations at this temperature.
 
 At 18°C, parental divergence exceeded the range produced by the reduced Southern sample size alone, and South-like inheritance represented a slightly smaller fraction of parentally divergent isoforms than in the downsampled runs. This is consistent with the distinct expression profiles of the two Southern individuals at 18°C being largely not shared by hybrids.
 
-Intersections with Tier 1 and Tier 2b identified `r length(tier1_misexpressed)` misexpressed genes among the Tier 1 genes and `r length(tier2b_misexpressed)` misexpressed gene (CD81-like) among the thermal local adaptation candidates (Tier 2b).
+Intersections with Tier 1 and Tier 2b identified `r length(tier1_misexpressed)` misexpressed genes among the Tier 1 genes and `r length(tier2b_misexpressed)` misexpressed gene(s) among the thermal local adaptation candidates (Tier 2b).
 
+
+## Data for manuscript figures
+
+```{r save_manuscript_figure_data}
+fig_data_dir <- "results/figures/manuscript_data"
+dir.create(fig_data_dir, recursive = TRUE, showWarnings = FALSE)
+
+write_csv(
+  DE_all_plot %>% dplyr::count(temperature, category, name = "n_isoforms"),  # dplyr:: because matrixStats::count masks it
+  file.path(fig_data_dir, "tier3_category_counts.csv")
+)
+```
 
 ## Session Info
 ```{r session_info} 

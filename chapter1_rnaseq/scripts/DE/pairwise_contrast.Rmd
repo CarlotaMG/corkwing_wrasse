@@ -2,6 +2,10 @@
 title: "Pairwise Differential Expression (Interaction Model)"
 author: "Carlota Myhre de Gouveia"
 date: "`r format(Sys.Date(), '%Y-%m-%d')`"
+params:
+  min_count: 10     # filter: minimum reads per sample ...
+  min_samples: 2    # ... in at least this many samples (size of the smallest group)
+  min_detect: 3     # zero-group calls: samples with reads required in the other group
 output:
   html_document:
     toc: true
@@ -234,11 +238,16 @@ dds_interaction <- DESeqDataSetFromMatrix(
   design    = ~ length + origin * temperature
 )
 
-# Filter out lowly expressed genes
-# Keep genes with total count ≥ 10 across all samples
-dds_interaction <- dds_interaction[
-  rowSums(counts(dds_interaction)) >= 10,
-]
+# Filters shared with the downsampling scripts (see scripts/DE/DE_filters.R)
+source("scripts/DE/DE_filters.R")
+
+# Keep genes with at least min_count reads in at least min_samples samples
+# (min_samples = size of the smallest group, Southern fish at 15 and 18 °C)
+dds_interaction <- filter_expressed(
+  dds_interaction,
+  min_count   = params$min_count,
+  min_samples = params$min_samples
+)
 
 # Run DESeq2 pipeline
 dds_interaction <- DESeq(dds_interaction)
@@ -250,6 +259,8 @@ coef_names <- resultsNames(dds_interaction)
 plotDispEsts(dds_interaction)
 ```
 The dispersion estimates closely follow the fitted trend, indicating that the negative binomial model adequately captures the relationship between gene abundance and variance. A small number of low-count outliers are expected and are accommodated by DESeq2 shrinkage procedures.
+
+Genes were retained if they had at least `r params$min_count` reads in at least `r params$min_samples` samples, the size of the smallest group (Southern fish at 15°C and 18°C), so that genes expressed in only one small group were not excluded. In addition, a gene with zero reads in every individual of one of the two groups compared in a contrast was not counted as differentially expressed unless the other group had reads in at least `r params$min_detect` of its individuals (both individuals for groups of two). DESeq2 can return very small p-values when one group has only zero counts, even if the other group has reads in only one or two individuals; this rule removes such calls while keeping consistent on/off differences (see `scripts/DE/DE_filters.R`). The number of calls removed by this rule is reported for each contrast below.
 
 ## Helper Functions
 ```{r helper_functions} 
@@ -579,6 +590,18 @@ res_H18_vs_H15 <- lfcShrink(
 
 ### Significant genes
 ```{r temp_contrast_sig_genes}
+# Remove calls driven by reads in one or two individuals when the other group has zero reads
+zg <- function(res, a, b) drop_zero_group_calls(res, dds_interaction, a, b, min_detect = params$min_detect)
+res_W15_vs_W12 <- zg(res_W15_vs_W12, "W15", "W12")
+res_W18_vs_W12 <- zg(res_W18_vs_W12, "W18", "W12")
+res_W18_vs_W15 <- zg(res_W18_vs_W15, "W18", "W15")
+res_S15_vs_S12 <- zg(res_S15_vs_S12, "S15", "S12")
+res_S18_vs_S12 <- zg(res_S18_vs_S12, "S18", "S12")
+res_S18_vs_S15 <- zg(res_S18_vs_S15, "S18", "S15")
+res_H15_vs_H12 <- zg(res_H15_vs_H12, "H15", "H12")
+res_H18_vs_H12 <- zg(res_H18_vs_H12, "H18", "H12")
+res_H18_vs_H15 <- zg(res_H18_vs_H15, "H18", "H15")
+
 W15 <- get_sig_genes(res_W15_vs_W12)
 W18 <- get_sig_genes(res_W18_vs_W12)
 W1815 <- get_sig_genes(res_W18_vs_W15)
@@ -778,6 +801,106 @@ knitr::kable(
 ```
 
 Western and Southern fish shared a substantially larger number of temperature-responsive genes than either parental population shared with hybrids during the 12°C to 15°C transition.
+
+#### Robustness to the Western sample size at 15°C
+
+Only two Southern individuals were available at 15°C, compared with five Western and five Hybrid individuals. To test whether the size and overlap of the 15°C vs 12°C responses depend on this difference, the interaction model was refitted with the Western 15°C group reduced to two individuals, for all ten possible pairs, so that Western and Southern fish had the same design (n = 5 at 12°C and n = 2 at 15°C). Model, filtering and significance criteria were identical to the main analysis. Because of computational demands, this analysis was run separately ([`downsample_W15_overlap.R`](downsample_W15_overlap.R)), and its results are summarised here.
+
+```{r downsample_W15_results}
+ds_W15 <- read.csv(
+  "results/DE/temperature_contrast_interaction_model/robustness/downsample_W15_overlap_summary.csv"
+)
+
+# Main analysis (all five Western 15°C individuals), same columns
+main_W15 <- data.frame(
+  W15_individuals = "All five (main analysis)",
+  n_W15           = 5,
+  DE_W            = length(W15),
+  DE_S            = length(S15),
+  DE_H            = length(H15),
+  All_three       = length(Reduce(intersect, list(W15, S15, H15))),
+  W_and_H_only    = length(setdiff(intersect(W15, H15), S15)),
+  S_and_H_only    = length(setdiff(intersect(S15, H15), W15)),
+  W_and_S_only    = length(setdiff(intersect(W15, S15), H15)),
+  H_shared_with_W = length(intersect(W15, H15)),
+  H_shared_with_S = length(intersect(S15, H15))
+)
+
+knitr::kable(
+  bind_rows(main_W15, ds_W15),
+  format.args = list(big.mark = ","),
+  caption = "15°C vs 12°C responses with all Western 15°C individuals and with the Western 15°C group reduced to two individuals"
+)
+
+rng <- function(x) paste0(format(min(x), big.mark = ","), "–", format(max(x), big.mark = ","))
+```
+
+With the Western 15°C group reduced to two individuals, `r rng(ds_W15$DE_W)` genes were differentially expressed between 15°C and 12°C in Western fish (`r format(main_W15$DE_W, big.mark = ",")` with all five individuals), fewer than in Southern fish in every run (`r rng(ds_W15$DE_S)` genes). Hybrids shared more of their response with Southern fish (`r rng(ds_W15$H_shared_with_S)` genes) than with Western fish (`r rng(ds_W15$H_shared_with_W)` genes) in all ten runs, whereas in the main analysis they shared slightly more with Western fish (`r format(main_W15$H_shared_with_W, big.mark = ",")` versus `r format(main_W15$H_shared_with_S, big.mark = ",")` genes). The larger Western response and the slightly larger overlap of hybrids with Western fish in the main analysis therefore reflect the larger Western sample at 15°C. With equal sampling, the first warming step induced at least as large a response in Southern as in Western fish. Comparisons between Western and Hybrid fish, which were sampled equally, are not affected.
+
+#### Robustness to the Western sample size between 15°C and 18°C
+
+The comparison between 15°C and 18°C is affected in the same way: Western fish were represented by five individuals at both temperatures, Southern fish by two. The interaction model was therefore refitted with both the Western 15°C and 18°C groups reduced to two individuals, for all 100 combinations of Western pairs (10 × 10), so that Western and Southern fish had the same design (n = 5 at 12°C, n = 2 at 15°C and 18°C). Model, filtering and significance criteria were identical to the main analysis. Because each run refits the full model, the runs were executed in parallel on an HPC cluster ([`downsample_W1518_array.R`](downsample_W1518_array.R), combined with [`combine_downsample_W1518.R`](combine_downsample_W1518.R)), together with a reference run including all individuals, and their results are summarised here.
+
+```{r downsample_W1518_results}
+ds_W1518 <- read.csv(
+  "results/DE/temperature_contrast_interaction_model/robustness/downsample_W1518_overlap_summary.csv"
+)
+ref_W1518 <- ds_W1518[ds_W1518$run == "reference", ]
+runs_W1518 <- ds_W1518[ds_W1518$run != "reference", ]
+
+# Main analysis (this report) versus the reference run of the robustness analysis
+knitr::kable(
+  data.frame(
+    Contrast = c("Western 15 vs 12", "Western 18 vs 12", "Western 18 vs 15",
+                 "Southern 18 vs 12", "Southern 18 vs 15", "Hybrid 18 vs 15"),
+    This_report = c(length(W15), length(W18), length(W1815),
+                    length(S18), length(S1815), length(H1815)),
+    Reference_run = c(ref_W1518$W_15v12, ref_W1518$W_18v12, ref_W1518$W_18v15,
+                      ref_W1518$S_18v12, ref_W1518$S_18v15, ref_W1518$H_18v15)
+  ),
+  format.args = list(big.mark = ","),
+  caption = "Differentially expressed genes with all individuals: this report versus the reference run of the robustness analysis"
+)
+
+# Summary across the 100 downsampled runs
+knitr::kable(
+  data.frame(
+    Contrast = c("Western 18 vs 15 (2 + 2 fish)", "Southern 18 vs 15 (2 + 2 fish)", "Hybrid 18 vs 15 (5 + 5 fish)"),
+    Minimum = c(min(runs_W1518$W_18v15), min(runs_W1518$S_18v15), min(runs_W1518$H_18v15)),
+    Median  = c(median(runs_W1518$W_18v15), median(runs_W1518$S_18v15), median(runs_W1518$H_18v15)),
+    Maximum = c(max(runs_W1518$W_18v15), max(runs_W1518$S_18v15), max(runs_W1518$H_18v15))
+  ),
+  format.args = list(big.mark = ","),
+  caption = "Genes differentially expressed between 18°C and 15°C across the 100 downsampled runs"
+)
+
+# Influence of individual Western 18°C fish
+w18_ids <- unique(unlist(strsplit(runs_W1518$W18_individuals, "\\+")))
+by_w18 <- do.call(rbind, lapply(sort(w18_ids), function(id) {
+  with_id <- grepl(id, runs_W1518$W18_individuals)
+  data.frame(
+    W18_individual          = paste0("L", id),
+    Runs_including          = sum(with_id),
+    Median_W_including      = median(runs_W1518$W_18v15[with_id]),
+    Median_W_excluding      = median(runs_W1518$W_18v15[!with_id]),
+    W_above_S_including     = sum(runs_W1518$W_18v15[with_id] > runs_W1518$S_18v15[with_id])
+  )
+}))
+knitr::kable(
+  by_w18,
+  caption = "Western 18 vs 15°C differentially expressed genes in runs including or excluding each Western 18°C individual"
+)
+
+# Runs with and without the Western 18°C individual giving the lowest counts
+low_id <- sub("^L", "", by_w18$W18_individual[which.min(by_w18$Median_W_including)])
+with_low    <- grepl(low_id, runs_W1518$W18_individuals)
+rng2 <- function(x) paste0(format(min(x), big.mark = ","), "–", format(max(x), big.mark = ","))
+med  <- function(x) format(round(median(x)), big.mark = ",")
+```
+
+The reference run, which included all individuals, gave `r format(ref_W1518$W_18v15, big.mark = ",")`, `r ref_W1518$S_18v15` and `r ref_W1518$H_18v15` differentially expressed genes for the Western, Southern and Hybrid 18°C vs 15°C contrasts, compared with `r format(length(W1815), big.mark = ",")`, `r length(S1815)` and `r length(H1815)` in this report; the downsampled runs are compared with the reference run. With the Western 15°C and 18°C groups reduced to two individuals each, `r rng2(runs_W1518$W_18v15)` genes (median `r med(runs_W1518$W_18v15)`) were differentially expressed between 18°C and 15°C in Western fish, compared with `r rng2(runs_W1518$S_18v15)` (median `r med(runs_W1518$S_18v15)`) in Southern fish in the same runs; the Western number exceeded the Southern number in `r sum(runs_W1518$W_18v15 > runs_W1518$S_18v15)` of `r nrow(runs_W1518)` runs. The Western number depended strongly on which individuals were sampled: in runs including the Western 18°C individual L`r low_id`, `r rng2(runs_W1518$W_18v15[with_low])` genes (median `r med(runs_W1518$W_18v15[with_low])`) differed, and the Western number exceeded the Southern number in `r sum(runs_W1518$W_18v15[with_low] > runs_W1518$S_18v15[with_low])` of `r sum(with_low)` runs; in runs without it, `r rng2(runs_W1518$W_18v15[!with_low])` genes (median `r med(runs_W1518$W_18v15[!with_low])`) differed, and the Western number exceeded the Southern number in `r sum(runs_W1518$W_18v15[!with_low] > runs_W1518$S_18v15[!with_low])` of `r sum(!with_low)` runs. The much larger Western than Southern response between 15°C and 18°C in the main analysis (`r format(length(W1815), big.mark = ",")` versus `r length(S1815)` genes) therefore largely reflects the larger Western sample. With equal sampling, Western fish still tended to differ in more genes between 15°C and 18°C than Southern fish, but this depended on the individuals sampled. Comparisons between Western and Hybrid fish, which were sampled equally, are not affected. The same runs also reproduce the Southern design for the 18°C vs 12°C contrast (n = 5 at 12°C and n = 2 at 18°C). In this contrast, `r rng2(runs_W1518$W_18v12)` genes (median `r med(runs_W1518$W_18v12)`) were differentially expressed in Western fish, compared with `r rng2(runs_W1518$S_18v12)` (median `r med(runs_W1518$S_18v12)`) in Southern fish, and the Western number exceeded the Southern number in `r sum(runs_W1518$W_18v12 > runs_W1518$S_18v12)` of `r nrow(runs_W1518)` runs, including all runs with L`r low_id` (`r rng2(runs_W1518$W_18v12[with_low])` genes). Because one of the two Southern 18°C individuals (L1158) had a 12°C-like expression profile (see expression trajectories report), part of this difference reflects L1158 rather than Southern fish in general; the trajectory analysis with L1126 alone provides the comparison that is independent of L1158.
+
+
 
 #### Shared Temperature Responses Within Origins
 
@@ -1018,8 +1141,8 @@ knitr::kable(
 )
 ```
  
-Western fish exhibited the largest overall repertoire of temperature-responsive genes (17,824 genes), followed by Hybrid (11,386 genes) and Southern fish (10,728 genes). Approximately 37.7% of temperature-responsive genes in Western fish were unique to that origin, compared with 21.8% and 21.3% in Hybrid and Southern fish, respectively.
-Despite substantial origin-specific responses, a core set of 5,479 genes was temperature-responsive in all three origins, indicating a strong conserved thermal response.
+Western fish exhibited the largest overall repertoire of temperature-responsive genes (`r format(length(West_all), big.mark = ",")` genes), followed by Hybrid (`r format(length(Hybrid_all), big.mark = ",")` genes) and Southern fish (`r format(length(South_all), big.mark = ",")` genes). Approximately `r round(100 * length(West_unique) / length(West_all), 1)`% of temperature-responsive genes in Western fish were unique to that origin, compared with `r round(100 * length(Hybrid_unique) / length(Hybrid_all), 1)`% and `r round(100 * length(South_unique) / length(South_all), 1)`% in Hybrid and Southern fish, respectively.
+Despite substantial origin-specific responses, a core set of `r format(length(All_three), big.mark = ",")` genes was temperature-responsive in all three origins, indicating a strong conserved thermal response.
 
 ### Calculate persistence of temperature-responsive genes across contrasts
 ```{r}
@@ -1115,11 +1238,11 @@ knitr::kable(
 
 ```
 
-Western fish exhibited extensive overlap among contrasts involving 18°C. Approximately 65.3% of genes differentially expressed between 12°C and 15°C were also differentially expressed between 12°C and 18°C, while 62.4% of genes differentially expressed between 15°C and 18°C were also identified in the 12°C vs 18°C comparison. Together with the large number of genes differentially expressed at 18°C vs 12°C (13,208 genes), these patterns suggest increasing divergence toward a distinct 18°C transcriptional state.
+Western fish exhibited extensive overlap among contrasts involving 18°C. Approximately `r round(100 * length(intersect(W15, W18)) / length(W15), 1)`% of genes differentially expressed between 12°C and 15°C were also differentially expressed between 12°C and 18°C, while `r round(100 * length(intersect(W1815, W18)) / length(W1815), 1)`% of genes differentially expressed between 15°C and 18°C were also identified in the 12°C vs 18°C comparison. Together with the large number of genes differentially expressed at 18°C vs 12°C (`r format(length(W18), big.mark = ",")` genes), these patterns suggest increasing divergence toward a distinct 18°C transcriptional state.
 
-Southern fish displayed a markedly different pattern. Although 10,076 genes were differentially expressed between 12°C and 15°C, only 2,353 genes were differentially expressed between 12°C and 18°C. Furthermore, 91.3% of genes differentially expressed between 15°C and 18°C were also identified in the 12°C vs 15°C comparison, whereas only 17.2% of genes from the 12°C vs 15°C comparison were retained in the 12°C vs 18°C contrast. Taken at face value, these results suggest a major transcriptional shift between 12°C and 15°C that was not maintained at 18°C. However, only two Southern individuals were sampled at 18°C, and one of them (L1158) had a 12°C-like expression profile in all gene sets (see expression trajectories report). Including this individual pulls the Southern 18°C group toward the 12°C state and is expected to reduce the number of genes differing between 18°C and 12°C. The other Southern 18°C individual (L1126) closely resembled the Southern 15°C fish. The apparent transient Southern response should therefore not be interpreted as a population-level pattern.
+Southern fish displayed a markedly different pattern. Although `r format(length(S15), big.mark = ",")` genes were differentially expressed between 12°C and 15°C, only `r format(length(S18), big.mark = ",")` genes were differentially expressed between 12°C and 18°C. Furthermore, `r round(100 * length(intersect(S1815, S15)) / length(S1815), 1)`% of genes differentially expressed between 15°C and 18°C were also identified in the 12°C vs 15°C comparison, whereas only `r round(100 * length(intersect(S15, S18)) / length(S15), 1)`% of genes from the 12°C vs 15°C comparison were retained in the 12°C vs 18°C contrast. Taken at face value, these results suggest a major transcriptional shift between 12°C and 15°C that was not maintained at 18°C. However, only two Southern individuals were sampled at 18°C, and one of them (L1158) had a 12°C-like expression profile in all gene sets (see expression trajectories report). Including this individual pulls the Southern 18°C group toward the 12°C state and is expected to reduce the number of genes differing between 18°C and 12°C. The other Southern 18°C individual (L1126) closely resembled the Southern 15°C fish. The apparent transient Southern response should therefore not be interpreted as a population-level pattern.
 
-Hybrid fish exhibited a third pattern. Although 6,035 genes were differentially expressed between 12°C and 15°C, 73.8% of these genes were also differentially expressed between 12°C and 18°C, while only 346 genes differed between 18°C and 15°C. These results suggest that a major transcriptional response was initiated between 12°C and 15°C and largely maintained at 18°C, with comparatively few additional changes occurring between 15°C and 18°C.
+Hybrid fish exhibited a third pattern. Although `r format(length(H15), big.mark = ",")` genes were differentially expressed between 12°C and 15°C, `r round(100 * length(intersect(H15, H18)) / length(H15), 1)`% of these genes were also differentially expressed between 12°C and 18°C, while only `r length(H1815)` genes differed between 18°C and 15°C. These results suggest that a major transcriptional response was initiated between 12°C and 15°C and largely maintained at 18°C, with comparatively few additional changes occurring between 15°C and 18°C.
 
 ## Origin Contrasts
 
@@ -1231,6 +1354,40 @@ res_S_vs_H_18 <- lfcShrink(
 
 ### Significant Genes
 ```{r origin_contrast_sig_genes}
+# Remove calls driven by reads in one or two individuals when the other group has zero reads
+res_S_vs_W_12 <- zg(res_S_vs_W_12, "S12", "W12")
+res_S_vs_W_15 <- zg(res_S_vs_W_15, "S15", "W15")
+res_S_vs_W_18 <- zg(res_S_vs_W_18, "S18", "W18")
+res_H_vs_W_12 <- zg(res_H_vs_W_12, "H12", "W12")
+res_H_vs_W_15 <- zg(res_H_vs_W_15, "H15", "W15")
+res_H_vs_W_18 <- zg(res_H_vs_W_18, "H18", "W18")
+res_S_vs_H_12 <- zg(res_S_vs_H_12, "S12", "H12")
+res_S_vs_H_15 <- zg(res_S_vs_H_15, "S15", "H15")
+res_S_vs_H_18 <- zg(res_S_vs_H_18, "S18", "H18")
+
+# Number of calls removed by the zero-group rule in each contrast
+zero_group_removed <- tibble(
+  Contrast = c("W 15 vs 12", "W 18 vs 12", "W 18 vs 15",
+               "S 15 vs 12", "S 18 vs 12", "S 18 vs 15",
+               "H 15 vs 12", "H 18 vs 12", "H 18 vs 15",
+               "S vs W 12", "S vs W 15", "S vs W 18",
+               "H vs W 12", "H vs W 15", "H vs W 18",
+               "S vs H 12", "S vs H 15", "S vs H 18"),
+  Removed = sapply(
+    list(res_W15_vs_W12, res_W18_vs_W12, res_W18_vs_W15,
+         res_S15_vs_S12, res_S18_vs_S12, res_S18_vs_S15,
+         res_H15_vs_H12, res_H18_vs_H12, res_H18_vs_H15,
+         res_S_vs_W_12, res_S_vs_W_15, res_S_vs_W_18,
+         res_H_vs_W_12, res_H_vs_W_15, res_H_vs_W_18,
+         res_S_vs_H_12, res_S_vs_H_15, res_S_vs_H_18),
+    function(r) sum(r$zero_group_call, na.rm = TRUE)
+  )
+)
+knitr::kable(
+  zero_group_removed,
+  caption = "Calls removed because one group had zero reads and the other group had reads in fewer than the required number of individuals"
+)
+
 SW12 <- get_sig_genes(res_S_vs_W_12)
 SW15 <- get_sig_genes(res_S_vs_W_15)
 SW18 <- get_sig_genes(res_S_vs_W_18)
@@ -1302,7 +1459,7 @@ knitr::kable(
 ```
 
 
-Population divergence was highly temperature dependent. At 12°C and 15°C, relatively few genes differed among origins, whereas divergence increased dramatically at 18°C. The strongest divergence occurred between Southern and Western fish (4,669 genes), followed by Southern and Hybrid fish (1,817 genes). In contrast, Western and Hybrid fish remained relatively similar across all temperatures, differing by only 143 to 242 genes.
+Population divergence was highly temperature dependent. At 12°C and 15°C, relatively few genes differed among origins, whereas divergence increased dramatically at 18°C. The strongest divergence occurred between Southern and Western fish (`r format(length(SW18), big.mark = ",")` genes), followed by Southern and Hybrid fish (`r format(length(SH18), big.mark = ",")` genes). In contrast, Western and Hybrid fish remained relatively similar across all temperatures, differing by only `r min(lengths(list(HW12, HW15, HW18)))` to `r max(lengths(list(HW12, HW15, HW18)))` genes.
 These results indicate that transcriptional divergence between the two populations increases at elevated temperature. The magnitude of divergence involving Southern fish at 18°C is, however, inflated by the 12°C-like profile of one of the two Southern 18°C individuals (L1158; see expression trajectories report).
 
 ### MA plots
@@ -1434,7 +1591,7 @@ knitr::kable(
 )
 ```
 
-Population divergence was highly temperature dependent. Relatively few genes differed among origins at 12°C and 15°C, whereas divergence increased dramatically at 18°C. The strongest divergence occurred between Southern and Western fish (4,669 genes), followed by Southern and Hybrid fish (1,817 genes). In contrast, Western and Hybrid fish remained comparatively similar across all temperatures.
+Population divergence was highly temperature dependent. Relatively few genes differed among origins at 12°C and 15°C, whereas divergence increased dramatically at 18°C. The strongest divergence occurred between Southern and Western fish (`r format(length(SW18), big.mark = ",")` genes), followed by Southern and Hybrid fish (`r format(length(SH18), big.mark = ",")` genes). In contrast, Western and Hybrid fish remained comparatively similar across all temperatures.
 
 #### Shared Population Divergence Within Temperatures
 
@@ -1525,7 +1682,7 @@ knitr::kable(
 ```
 
 
-The pattern of overlap further highlights the distinct behaviour of Southern fish at 18°C. A total of 1,603 genes were shared between the Southern versus Hybrid and Southern versus Western comparisons at 18°C. Consequently, 88.3% of genes diverging between Southern and Hybrid fish at 18°C were also divergent between Southern and Western fish.
+The pattern of overlap further highlights the distinct behaviour of Southern fish at 18°C. A total of `r format(length(intersect(SH18, SW18)), big.mark = ",")` genes were shared between the Southern versus Hybrid and Southern versus Western comparisons at 18°C. Consequently, `r round(100 * length(intersect(SH18, SW18)) / length(SH18), 1)`% of genes diverging between Southern and Hybrid fish at 18°C were also divergent between Southern and Western fish.
 Together, these results indicate that population divergence at elevated temperature is concentrated in contrasts involving Southern fish, whereas Western and Hybrid fish remain comparatively similar. The expression trajectory analyses suggest that this reflects both the continued response of Western (and Hybrid) fish between 15°C and 18°C, while the Southern individual L1126 changed little, and the 12°C-like profile of the second Southern individual (L1158).
 
 ## Distribution of Candidate Gene Sets Across Pairwise Contrasts
@@ -1762,7 +1919,7 @@ knitr::kable(
 )
 ```
 
-Local thermal adaptation candidates (Tier 2b) were almost exclusively associated with population divergence involving Southern fish at 18°C. Forty-two of 45 candidates were detected in the Southern versus Western contrast and 37 of 45 were detected in the Southern versus Hybrid contrast, whereas none were detected in the Western versus Hybrid comparison. Hybrid expression of these candidates therefore resembled that of Western fish. Because Tier 2b genes were defined by origin-specific responses that are concentrated in the two Southern 18°C individuals, and because West-like inheritance is overestimated when only two Southern individuals are available (see Tier 3 report), this should not be interpreted as preferential inheritance of Western expression.
+Local thermal adaptation candidates (Tier 2b) were almost exclusively associated with population divergence involving Southern fish at 18°C. `r length(intersect(SW18, tier2b_genes))` of `r length(tier2b_genes)` candidates were detected in the Southern versus Western contrast at 18°C and `r length(intersect(SH18, tier2b_genes))` of `r length(tier2b_genes)` in the Southern versus Hybrid contrast at 18°C, whereas `r length(intersect(c(HW12, HW15, HW18), tier2b_genes))` were detected in any Western versus Hybrid comparison. Hybrid expression of these candidates therefore resembled that of Western fish. Because Tier 2b genes were defined by origin-specific responses that are concentrated in the two Southern 18°C individuals, and because the excess of West-dominant inheritance at 18°C depends on L1158 (see the gene-level Tier 3 report), this should not be interpreted as preferential inheritance of Western expression.
 
 
 ```{r tier1_in_all_three}
@@ -1913,7 +2070,7 @@ dds_no1158 <- DESeqDataSetFromMatrix(
   colData   = sample_info[keep_samples, ],
   design    = ~ length + origin * temperature
 )
-dds_no1158 <- dds_no1158[rowSums(counts(dds_no1158)) >= 10, ]
+dds_no1158 <- filter_expressed(dds_no1158, min_count = params$min_count, min_samples = params$min_samples)
 dds_no1158 <- DESeq(dds_no1158)
 
 res_S_vs_W_18_no1158 <- results(
@@ -1921,6 +2078,7 @@ res_S_vs_W_18_no1158 <- results(
   contrast = list(c("origin_S_vs_W", "originS.temperature18"))
 )
 
+res_S_vs_W_18_no1158 <- drop_zero_group_calls(res_S_vs_W_18_no1158, dds_no1158, "S18", "W18", min_detect = params$min_detect)
 SW18_no1158 <- get_sig_genes(res_S_vs_W_18_no1158)
 
 # Robust core: DE at 18 °C with and without L1158
@@ -1934,6 +2092,7 @@ res_S_vs_H_18_no1158 <- results(
     c("origin_H_vs_W", "originH.temperature18")
   )
 )
+res_S_vs_H_18_no1158 <- drop_zero_group_calls(res_S_vs_H_18_no1158, dds_no1158, "S18", "H18", min_detect = params$min_detect)
 SH18_no1158 <- get_sig_genes(res_S_vs_H_18_no1158)
 SH18_robust <- intersect(SH18, SH18_no1158)
 
@@ -1945,6 +2104,7 @@ res_S18_vs_S15_no1158 <- results(
     c("temperature_15_vs_12", "originS.temperature15")
   )
 )
+res_S18_vs_S15_no1158 <- drop_zero_group_calls(res_S18_vs_S15_no1158, dds_no1158, "S18", "S15", min_detect = params$min_detect)
 S1815_no1158 <- get_sig_genes(res_S18_vs_S15_no1158)
 
 knitr::kable(
@@ -2162,11 +2322,11 @@ data.frame(
 
 Differential expression analyses revealed distinct thermal response strategies among origins. Western fish exhibited extensive and persistent differential expression across warming contrasts, whereas Southern fish showed a large set of genes that were differentially expressed between 12°C and 15°C but were largely not retained at 18°C. This apparent transient response is, however, strongly influenced by one of the two Southern 18°C individuals (L1158), whose expression profile resembled that of 12°C fish, and should not be interpreted as a population-level pattern. Hybrid fish instead exhibited substantial retention of temperature-responsive genes at 18°C, resembling the persistent response observed in Western fish, but with substantially fewer genes differentially expressed during the 12°C to 15°C transition than either parental population and comparatively few additional changes between 15°C and 18°C.
 
-Despite pronounced origin-specific responses, a core set of 5,479 genes was temperature-responsive in all three origins, indicating a conserved thermal response across origins. Western fish nevertheless exhibited the largest overall repertoire of temperature-responsive genes (17,824 genes), containing more than 6,000 additional temperature-responsive genes relative to either Southern or Hybrid fish.
+Despite pronounced origin-specific responses, a core set of `r format(length(All_three), big.mark = ",")` genes was temperature-responsive in all three origins, indicating a conserved thermal response across origins. Western fish nevertheless exhibited the largest overall repertoire of temperature-responsive genes (`r format(length(West_all), big.mark = ",")` genes), containing more than `r format(floor((length(West_all) - max(length(South_all), length(Hybrid_all))) / 1000) * 1000, big.mark = ",")` additional temperature-responsive genes relative to either Southern or Hybrid fish.
 
 Population divergence was strongly temperature dependent. Relatively few genes differed among origins at 12°C and 15°C, whereas divergence increased dramatically at 18°C. The strongest divergence occurred between Southern and Western fish, followed by Southern and Hybrid fish, while Western and Hybrid fish remained comparatively similar across all temperatures. The extensive overlap between the Southern versus Western and Southern versus Hybrid contrasts at 18°C further indicates that many of the genes differentiating hybrids from Southern fish are the same genes that differentiate the two parental populations. These results indicate that population divergence at elevated temperature is concentrated in contrasts involving Southern fish, whereas Western and Hybrid fish remain comparatively similar. Its magnitude is inflated by the 12°C-like profile of one Southern 18°C individual (L1158), but the expression trajectory analyses indicate that South-West divergence also increases at 18°C when only the other Southern individual is considered.
 
-Consistent with this pattern, local thermal adaptation candidates were concentrated almost exclusively in contrasts involving Southern fish at 18°C. Forty-two of 45 candidates were detected in the Southern versus Western contrast and 37 of 45 were detected in the Southern versus Hybrid contrast, whereas none were detected in the Western versus Hybrid comparison. Hybrid expression of these candidates therefore resembled that of Western fish. Because Tier 2b genes were defined by origin-specific responses that are concentrated in the two Southern 18°C individuals, and because West-like inheritance is overestimated when only two Southern individuals are available (see Tier 3 report), this should not be interpreted as preferential inheritance of Western expression.
+Consistent with this pattern, local thermal adaptation candidates were concentrated almost exclusively in contrasts involving Southern fish at 18°C. `r length(intersect(SW18, tier2b_genes))` of `r length(tier2b_genes)` candidates were detected in the Southern versus Western contrast at 18°C and `r length(intersect(SH18, tier2b_genes))` of `r length(tier2b_genes)` in the Southern versus Hybrid contrast at 18°C, whereas `r length(intersect(c(HW12, HW15, HW18), tier2b_genes))` were detected in any Western versus Hybrid comparison. Hybrid expression of these candidates therefore resembled that of Western fish. Because Tier 2b genes were defined by origin-specific responses that are concentrated in the two Southern 18°C individuals, and because the excess of West-dominant inheritance at 18°C depends on L1158 (see the gene-level Tier 3 report), this should not be interpreted as preferential inheritance of Western expression.
 
 ## Save full results for the manuscript MA figures
 

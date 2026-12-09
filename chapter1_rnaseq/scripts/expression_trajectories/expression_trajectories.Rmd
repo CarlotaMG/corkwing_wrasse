@@ -193,6 +193,16 @@ annotations <- read_csv(
   "results/annotation/annotations.csv",
   show_col_types = FALSE
 )
+
+# Analyses of the Tier 3 misexpressed sets run only if a set has at least
+# min_set_size genes (gene-level classification yields very few misexpressed
+# genes); results objects default to NULL and are skipped in summaries
+min_set_size     <- 15
+run_tier3_mis    <- length(tier3_mis_genes) >= min_set_size
+run_tier1_tier3  <- length(tier1_tier3_mis_genes) >= min_set_size
+run_tier2b_tier3 <- length(tier2b_tier3_mis_genes) > 0
+tier3_results <- NULL; tier1_tier3_results <- NULL
+tier3_explore <- NULL; tier1_tier3_explore <- NULL
 ```
 
 ## PCA helper functions
@@ -540,10 +550,13 @@ abundance_matrix <- round(
   pmax(abundance_matrix, 0)
 )
 
-# Keep transcripts with total count ≥ 10 across all samples
-keep_genes <- rowSums(
-  abundance_matrix
-) >= 10
+# Keep genes with at least 10 reads in at least 2 samples (2 = size of the
+# smallest group, Southern fish at 15 and 18 °C); same filter as the DE
+# reports (scripts/DE/DE_filters.R)
+source("scripts/DE/DE_filters.R")
+keep_genes <- expressed_rows(
+  abundance_matrix, min_count = 10, min_samples = 2
+)
 
 abundance_matrix <- abundance_matrix[
   keep_genes,
@@ -721,7 +734,7 @@ knitr::kable(
 Tier 2b trajectories combined relatively strong separation among origins with a pronounced Southern trajectory reversal. Origin separation appeared greater than in the whole transcriptome but weaker than in Tier 2, consistent with Tier 2b representing a subset of Tier 2 population-divergence genes.
 
 ## Tier 3 misexpressed PCA 
-```{r tier3_trajectory, fig.width=8, fig.height=6}
+```{r tier3_trajectory, fig.width=8, fig.height=6, eval=run_tier3_mis}
 
 tier3_results <-
   calculate_pca_trajectory(
@@ -742,10 +755,10 @@ knitr::kable(
 )
 
 ```
-Tier 3 trajectories showed substantial overlap among origins but retained a pronounced Southern trajectory reversal.
+`r if (run_tier3_mis) 'Tier 3 misexpressed trajectories are shown above.' else paste0('Not run: ', length(tier3_mis_genes), ' misexpressed genes, fewer than the minimum of ', min_set_size, '.')`
 
 ## Tier 1 ∩ Tier 3 Misexpressed PCA 
-```{r tier1_tier3_trajectory, fig.width=8, fig.height=6}
+```{r tier1_tier3_trajectory, fig.width=8, fig.height=6, eval=run_tier1_tier3}
 
 tier1_tier3_results <-
   calculate_pca_trajectory(
@@ -766,7 +779,7 @@ knitr::kable(
 )
 
 ```
-The Tier 1 ∩ Tier 3 overlap exhibited a Southern trajectory reversal intermediate between those of the broader Tier 1 and Tier 3 misexpressed gene sets, although with only 17 genes its trajectories are less precisely estimated. 
+`r if (run_tier1_tier3) 'Tier 1 ∩ Tier 3 trajectories are shown above.' else paste0('Not run: ', length(tier1_tier3_mis_genes), ' misexpressed Tier 1 genes, fewer than the minimum of ', min_set_size, '.')`
 
 ### PCA trajectory geometry summary
 ```{r summarise_pca_trajectory}
@@ -877,12 +890,12 @@ trajectory_summary <- bind_rows(
     "Tier 2b"
   ),
 
-  summarise_pca_trajectory(
+  if (run_tier3_mis) summarise_pca_trajectory(
     tier3_results,
     "Tier 3 Misexpressed"
   ),
 
-  summarise_pca_trajectory(
+  if (run_tier1_tier3) summarise_pca_trajectory(
     tier1_tier3_results,
     "Tier1 ∩ Tier3 Misexpressed"
   )
@@ -897,9 +910,19 @@ knitr::kable(
 
 ```
 
-Based on group centroids, the whole-transcriptome PCA suggested a distinct Southern trajectory, with movement away from the 12°C state at 15°C followed by a return toward the 12°C state at 18°C (return index 0.56, angle of ~180° between the two trajectory segments). The same centroid pattern was observed across all focal gene sets (Southern return indices 0.37–0.63; angles 155–180°). In contrast, Western fish (return indices 1.13–1.95) and hybrids (1.07–1.59) continued to move away from the 12°C state at 18°C in all gene sets, with hybrid trajectories resembling those of Western fish but exhibiting reduced transcriptomic displacement. Tier 2 and Tier 2b gene sets also exhibited visually distinct origin-specific trajectories, consistent with their definitions as genes showing population divergence between Southern and Western populations.
+```{r trajectory_prose_helpers, include=FALSE}
+# Numbers quoted in the text below
+f2 <- function(x) sprintf("%.2f", x)
+rng2f <- function(x) paste0(f2(min(x)), "–", f2(max(x)))
+ri <- function(o, ds = NULL) { x <- trajectory_summary[trajectory_summary$origin == o, ]
+  if (!is.null(ds)) x <- x[x$Dataset == ds, ]; x$Return_Index }
+ang <- function(o, ds = NULL) { x <- trajectory_summary[trajectory_summary$origin == o, ]
+  if (!is.null(ds)) x <- x[x$Dataset == ds, ]; x$Angle_Degrees }
+```
 
-The magnitude of the apparent Southern reversal varied among gene sets: it was weakest among Tier 1 genes (return index 0.63) and Tier 2 genes (0.61), similar to the whole transcriptome (0.56), and strongest among interaction genes (0.37) and Tier 2b candidates (0.39), with Tier 3 misexpressed genes (0.47) and the Tier 1 ∩ Tier 3 overlap (0.55) in between. Because interaction and Tier 2b genes were selected for origin-specific thermal responses, which in this design are largely driven by the Southern individuals at 18°C, their stronger apparent reversal is partly expected from their definition. As shown below, however, the Southern reversal in all gene sets depends on a single individual.
+Based on group centroids, the whole-transcriptome PCA suggested a distinct Southern trajectory, with movement away from the 12°C state at 15°C followed by a return toward the 12°C state at 18°C (return index `r f2(ri("S", "Whole transcriptome"))`, angle of `r round(ang("S", "Whole transcriptome"))`° between the two trajectory segments). The same centroid pattern was observed across all focal gene sets (Southern return indices `r rng2f(ri("S"))`; angles `r round(min(ang("S")))`–`r round(max(ang("S")))`°). In contrast, Western fish (return indices `r rng2f(ri("W"))`) and hybrids (`r rng2f(ri("H"))`) continued to move away from the 12°C state at 18°C in all gene sets, with hybrid trajectories resembling those of Western fish but exhibiting reduced transcriptomic displacement. Tier 2 and Tier 2b gene sets also exhibited visually distinct origin-specific trajectories, consistent with their definitions as genes showing population divergence between Southern and Western populations.
+
+The magnitude of the apparent Southern reversal varied among gene sets (Southern return index: whole transcriptome `r f2(ri("S", "Whole transcriptome"))`, Tier 1 `r f2(ri("S", "Tier 1"))`, Tier 2 `r f2(ri("S", "Tier 2"))`, interaction genes `r f2(ri("S", "Interaction genes"))`, Tier 2b `r f2(ri("S", "Tier 2b"))`; lower values indicate a stronger return). Because interaction and Tier 2b genes were selected for origin-specific thermal responses, which in this design are largely driven by the Southern individuals at 18°C, a stronger apparent reversal in these sets is partly expected from their definition. As shown below, however, the Southern reversal in all gene sets depends on a single individual.
 
 Only two Southern individuals were sampled at 18°C, and the individual points show that they occupied very different positions: L1158 was located among (or on the 12°C side of) the 12°C samples in every gene set, whereas L1126 was located close to the Southern 15°C samples. The Southern 18°C centroid therefore lies between these two individuals, in a region of PCA space not occupied by any fish, and the apparent Southern reversal may be driven largely by L1158. In Tier 2 genes, which separate Southern from Western fish mainly along PC1, both individuals were located among the other Southern samples along PC1, consistent with a Southern-like expression profile of L1158 apart from its 12°C-like temperature signature. To assess the influence of each individual, Southern trajectory geometry was recalculated using both, only L1126, or only L1158 as the Southern 18°C centroid (same PCA axes as above).
 
@@ -943,7 +966,7 @@ southern_geometry <- function(result, dataset_name, s18_samples, s18_label) {
   )
 }
 
-trajectory_results <- list(
+trajectory_results <- Filter(Negate(is.null), list(
   "Whole transcriptome"        = whole_transcriptome_results,
   "Tier 1"                     = tier1_results,
   "Tier 2"                     = tier2_results,
@@ -951,7 +974,7 @@ trajectory_results <- list(
   "Tier 2b"                    = tier2b_results,
   "Tier 3 Misexpressed"        = tier3_results,
   "Tier1 ∩ Tier3 Misexpressed" = tier1_tier3_results
-)
+))
 
 s18_options <- list(
   "Both (L1158 + L1126)" = c("1158", "1126"),
@@ -981,7 +1004,64 @@ southern_sensitivity %>%
   )
 ```
 
-The Southern reversal depended entirely on L1158. Using L1126 alone as the Southern 18°C centroid, the Southern return index was close to 1 in all gene sets (0.88–1.08), and the step from 15°C to 18°C was small relative to the step from 12°C to 15°C (6–32% of the 12–15°C distance). Western (78–115%) and Hybrid fish (47–77%) moved considerably further between 15°C and 18°C. Using L1158 alone, the return index was 0.07–0.24, indicating that this individual's expression profile at 18°C was close to the Southern 12°C state in all gene sets. The two Southern 18°C individuals therefore showed contrasting patterns: L1126 showed little further change between 15°C and 18°C, whereas L1158 resembled 12°C fish. Neither represents a consistent Southern reversal, and with one individual per pattern, neither can be taken as representative of the Southern population. The angles obtained with L1126 alone varied widely among gene sets because the 15–18°C step was too short for its direction to be meaningful.
+The Southern reversal depended entirely on L1158. Using L1126 alone as the Southern 18°C centroid, the Southern return index was close to 1 in all gene sets (`r rng2f(southern_sensitivity$Return_Index[southern_sensitivity$S18_individuals == "L1126 only"])`), and the step from 15°C to 18°C was small relative to the step from 12°C to 15°C (`r with(southern_sensitivity[southern_sensitivity$S18_individuals == "L1126 only", ], paste0(round(100 * min(Dist_15_18 / Dist_12_15)), "–", round(100 * max(Dist_15_18 / Dist_12_15))))`% of the 12–15°C distance). Western (`r { r <- unlist(lapply(trajectory_results, function(x) x$distances$Ratio_15_18_to_12_15[x$distances$origin == "W"])); paste0(round(100 * min(r)), "–", round(100 * max(r))) }`%) and Hybrid fish (`r { r <- unlist(lapply(trajectory_results, function(x) x$distances$Ratio_15_18_to_12_15[x$distances$origin == "H"])); paste0(round(100 * min(r)), "–", round(100 * max(r))) }`%) moved considerably further between 15°C and 18°C. Using L1158 alone, the return index was `r rng2f(southern_sensitivity$Return_Index[southern_sensitivity$S18_individuals == "L1158 only"])`, indicating that this individual's expression profile at 18°C was close to the Southern 12°C state in all gene sets. The two Southern 18°C individuals therefore showed contrasting patterns: L1126 showed little further change between 15°C and 18°C, whereas L1158 resembled 12°C fish. Neither represents a consistent Southern reversal, and with one individual per pattern, neither can be taken as representative of the Southern population. The angles obtained with L1126 alone varied widely among gene sets because the 15–18°C step was too short for its direction to be meaningful.
+
+### Individual fish at 18°C
+
+Because group centroids at 18°C average individuals that may differ, the position of each fish reared at 18°C was also expressed relative to its own origin: the distance of the fish from its origin's 12°C centroid, divided by the distance between its origin's 12°C and 15°C centroids (individual return index; same PCA axes as above). Values above 1 indicate that the fish moved further from the 12°C state than the 15°C centroid, values close to 1 that it remained at the 15°C distance, and values below 1 a position closer to the 12°C state.
+
+```{r individual_18C_positions}
+individual_18 <- function(result, dataset_name) {
+
+  scores <- as.data.frame(result$pca$x[, 1:2])
+  scores$sample <- rownames(scores)
+  scores <- scores %>%
+    left_join(
+      data.frame(sample      = rownames(metadata),
+                 origin      = as.character(metadata$origin),
+                 temperature = as.character(metadata$temperature)),
+      by = "sample"
+    )
+
+  centroids <- scores %>%
+    group_by(origin, temperature) %>%
+    summarise(PC1 = mean(PC1), PC2 = mean(PC2), .groups = "drop")
+
+  ctr <- function(o, t) unlist(centroids[centroids$origin == o & centroids$temperature == t, c("PC1", "PC2")])
+
+  scores %>%
+    filter(temperature == "18") %>%
+    rowwise() %>%
+    mutate(
+      Dataset          = dataset_name,
+      Return_Index_ind = sqrt(sum((c(PC1, PC2) - ctr(origin, "12"))^2)) /
+                         sqrt(sum((ctr(origin, "15") - ctr(origin, "12"))^2))
+    ) %>%
+    ungroup() %>%
+    select(Dataset, origin, sample, Return_Index_ind)
+}
+
+individual_18_all <- bind_rows(lapply(names(trajectory_results), function(ds) {
+  individual_18(trajectory_results[[ds]], ds)
+}))
+
+individual_18_all %>%
+  arrange(Dataset, origin, desc(Return_Index_ind)) %>%
+  knitr::kable(
+    digits = 2,
+    caption = "Individual return index of each fish reared at 18°C (distance from its origin's 12°C centroid / distance between its origin's 12°C and 15°C centroids)"
+  )
+
+write_csv(individual_18_all, "results/expression_trajectories/individual_18C_return_index.csv")
+
+t1_ind <- individual_18_all %>% filter(Dataset == "Tier 1")
+rng_ind <- function(o) paste0(sprintf("%.2f", min(t1_ind$Return_Index_ind[t1_ind$origin == o])), "–",
+                              sprintf("%.2f", max(t1_ind$Return_Index_ind[t1_ind$origin == o])))
+h_min   <- t1_ind %>% filter(origin == "H") %>% slice_min(Return_Index_ind, n = 1)
+s_ind   <- t1_ind %>% filter(origin == "S")
+```
+
+In Tier 1 genes, the individual return indices of fish reared at 18°C ranged from `r rng_ind("W")` in Western fish and `r rng_ind("H")` in hybrids; the lowest hybrid value was that of L`r h_min$sample` (`r sprintf("%.2f", h_min$Return_Index_ind)`). The two Southern 18°C fish had values of `r sprintf("%.2f", s_ind$Return_Index_ind[s_ind$sample == "1126"])` (L1126) and `r sprintf("%.2f", s_ind$Return_Index_ind[s_ind$sample == "1158"])` (L1158). Values for all gene sets are given in the table above.
 
 
 
@@ -1382,34 +1462,29 @@ tier1_explore <- explore_clusters(
 )
 ```
 
-Silhouette width was highest for k = 2 (0.638) and remained relatively high for k = 3 (0.617), k = 4 (0.573) and k = 5 (0.570), before declining markedly at k = 6 (0.414). The k = 2 solution separated genes with decreasing and increasing expression with temperature, and the k = 3 solution additionally resolved a transient valley response. The k = 4 solution further separated a small transient peak response (28 genes) from the increasing-expression cluster, whereas k = 5 primarily subdivided existing clusters into small groups (smallest cluster: 6 genes) without identifying a novel response pattern. We therefore retained k = 4 as the most biologically informative solution while retaining strong clustering support.
+Silhouette width was highest for k = 2 (0.608) and remained high for k = 3 (0.592), k = 4 (0.574) and k = 5 (0.566), before declining at k = 6 (0.491) and more steeply at k = 7 and above (≤ 0.334). The k = 2 solution separated genes with increasing (284 genes) and decreasing (315 genes) expression with temperature. The k = 3 solution split the decreasing genes into a progressive decrease (191 genes) and a transient valley at 15°C (124 genes), and the k = 4 solution split the increasing genes into a progressive increase (239 genes) and a transient peak at 15°C (45 genes). The k = 5 solution only separated 10 genes from the progressive-increase cluster, with lower support. We therefore retained k = 4, which resolved four distinct response shapes while retaining strong clustering support.
 
-Cluster 1 (166 genes)
+Cluster 1 (45 genes)
+
+All origins: transient peak at 15°C (largest in South, smallest in Hybrid)
+
+Cluster 2 (124 genes)
+
+All origins: transient valley at 15°C (deepest in South)
+
+Cluster 3 (191 genes)
 
 West: progressive decrease
 Hybrid: progressive decrease (reduced magnitude)
-South: decrease between 12°C and 15°C, with attenuated response at 18°C
+South: decrease between 12°C and 15°C, levelling off at 18°C
 
-
-Cluster 2 (97 genes)
-
-West: transient valley
-Hybrid: transient valley (weaker recovery at 18°C)
-South: transient valley (strongest magnitude)
-
-Cluster 3 (212 genes)
+Cluster 4 (239 genes)
 
 West: progressive increase
 Hybrid: progressive increase (reduced magnitude)
-South: weak transient peak at 15°C
+South: increase between 12°C and 15°C, levelling off at 18°C
 
-Cluster 4 (28 genes)
-
-West: transient peak
-Hybrid: transient peak (weakest magnitude)
-South: transient peak (strongest magnitude)
-
-Tier 1 conserved temperature-responsive genes were resolved into four major transcriptional response classes. The two largest clusters (progressive decrease and progressive increase) differentiated Southern fish from Western and Hybrid fish: Western and Hybrid fish continued to change between 15°C and 18°C, whereas the Southern response levelled off or partially reversed at 18°C. Hybrid trajectories resembled those of Western fish with reduced response magnitudes. The two smaller clusters recovered shared transient valley and transient peak responses across all origins, with response magnitudes strongest in Southern fish and weakest in hybrids.
+Tier 1 conserved temperature-responsive genes were resolved into four response classes. In the two transient clusters, all origins followed the same shape. In the two largest clusters (progressive decrease and increase), origins differed mainly at 18°C: Western fish and hybrids continued to change between 15°C and 18°C, with smaller changes in hybrids, whereas the Southern response levelled off.
 
 ### Tier 2
 ```{r}
@@ -1434,23 +1509,21 @@ tier2_explore <- explore_clusters(
 )
 ```
 
-Hierarchical clustering of Tier 2 genes identified k = 2 (824 and 629 genes) as the statistically optimal solution based on silhouette width (0.530). Higher-order clustering solutions resulted in progressively lower silhouette widths, indicating weaker clustering structure within this large and heterogeneous set of population-divergence genes. We therefore retained k = 2 as the most parsimonious and statistically supported clustering solution.
+Silhouette width was highest for k = 2 (0.536) and declined at k = 3 (0.454) and markedly at k = 4 (0.307) and k = 5 (0.265). The k = 3 solution split the smaller cluster into genes with consistently higher Southern expression (281 genes) and genes with a Southern transient valley (316 genes); higher k values subdivided clusters further with weak support. We therefore retained k = 2.
 
+Cluster 1 (780 genes)
 
-Cluster 1 (824 genes)
+West: transient valley at 15°C, highest expression at 18°C
+Hybrid: same shape (reduced magnitude)
+South: lower expression, shallow valley at 15°C
 
-West: transient valley
-Hybrid: transient valley (weakest magnitude)
-South: transient valley with reduced expression relative to West and Hybrid
+Cluster 2 (597 genes)
 
+West: little change between 12°C and 15°C, decrease at 18°C
+Hybrid: gradual decrease (reduced magnitude)
+South: higher expression, transient valley at 15°C
 
-Cluster 2 (629 genes)
-
-West: progressive decrease
-Hybrid: progressive decrease (reduced magnitude)
-South: weak transient valley with elevated expression relative to West and Hybrid
-
-Tier 2 population-divergence genes were resolved into two broad trajectory classes. The largest cluster recovered a shared transient valley response across all origins, with Southern fish exhibiting lower expression and hybrids showing the weakest response magnitude. In contrast, the second cluster differentiated Southern fish from Western and Hybrid fish through trajectory shape, with Southern fish exhibiting a weak transient valley response and higher expression levels, whereas Western and Hybrid fish displayed progressive decreases, with hybrids again showing reduced response magnitudes. In both clusters, hybrid expression profiles were generally intermediate between the parental populations, whereas Southern fish exhibited either reduced or elevated expression relative to Western and Hybrid fish across the temperature gradient. These results indicate that population divergence can arise through both differences in expression level despite similar response trajectories and differences in the trajectory of the transcriptional response itself.
+In Cluster 1, Southern fish differed from Western fish mainly in expression level along a similar trajectory, whereas in Cluster 2 they also differed in trajectory shape. Hybrid profiles followed Western trends with smaller changes. Population divergence can therefore arise both through differences in expression level and through differences in the shape of the temperature response.
 
 ### Interaction genes
 ```{r}
@@ -1474,15 +1547,15 @@ interaction_explore <- explore_clusters(
   k_values = c(2,3,4)
 )
 ```
-Silhouette width was highest for k = 2 (0.593) and declined sharply at k = 3 (0.354), with little change thereafter (0.345 for k = 4). The k = 3 solution subdivided the larger decreasing-expression cluster into two groups that differed mainly in the magnitude of the Southern recovery at 18°C rather than in trajectory shape. We therefore retained k = 2 as the most parsimonious and statistically supported clustering solution.
+Silhouette width was highest for k = 2 (0.625) and declined sharply at k = 3 (0.342) and k = 4 (0.297). The k = 3 solution split the larger cluster into two groups (484 and 251 genes) that differed mainly in the timing of the Western decrease and the depth of the Southern valley at 15°C, not in overall architecture. We therefore retained k = 2.
 
-Cluster 1 (261 genes)
+Cluster 1 (228 genes)
 
 West: progressive increase
 Hybrid: progressive increase (reduced magnitude)
 South: transient peak at 15°C, followed by a decline below 12°C levels at 18°C
 
-Cluster 2 (716 genes)
+Cluster 2 (735 genes)
 
 West: progressive decrease
 Hybrid: progressive decrease (reduced magnitude)
@@ -1516,16 +1589,16 @@ tier2b_explore <- explore_clusters(
 )
 ```
 
-#### Cluster membership (k = 3)
+#### Cluster membership (k = 2)
 ```{r}
-# Extract gene IDs assigned to each cluster for k = 3
-tier2b_cluster_membership_k3 <- tibble(
-  gene_id = names(tier2b_explore$k_3$clusters),
-  cluster = tier2b_explore$k_3$clusters
+# Extract gene IDs assigned to each cluster for k = 2
+tier2b_cluster_membership_k2 <- tibble(
+  gene_id = names(tier2b_explore$k_2$clusters),
+  cluster = tier2b_explore$k_2$clusters
 )
 
 # Display genes grouped by cluster
-tier2b_cluster_membership_k3 %>%
+tier2b_cluster_membership_k2 %>%
   arrange(cluster) %>%
   group_by(cluster) %>%
   summarise(
@@ -1534,15 +1607,15 @@ tier2b_cluster_membership_k3 %>%
     .groups = "drop"
   ) %>%
   knitr::kable(
-    caption = "Tier 2b gene membership by cluster (k = 3)"
+    caption = "Tier 2b gene membership by cluster (k = 2)"
   )
 
 ```
 
-#### Cluster annotations (k = 3)
+#### Cluster annotations (k = 2)
 ```{r}
 # Merge cluster assignments with annotations
-tier2b_cluster_annotations <- tier2b_cluster_membership_k3 %>%
+tier2b_cluster_annotations <- tier2b_cluster_membership_k2 %>%
   left_join(
     annotations %>%
       select(
@@ -1573,35 +1646,27 @@ tier2b_cluster_annotations %>%
     genome_coverage
   ) %>%
   knitr::kable(
-    caption = "Tier 2b annotated genes by cluster (k = 3)"
+    caption = "Tier 2b annotated genes by cluster (k = 2)"
   )
 ```
 
-Silhouette width was highest for k = 2 (0.667) and remained high for k = 3 (0.596), before declining markedly at k = 4 (0.398) and remaining low for k = 5 (0.404) and k = 6 (0.409). The k = 2 solution separated one large cluster from a small group of seven genes. The k = 3 solution additionally separated a small cluster of four genes whose largest expression differences among origins occurred at 12°C and 15°C rather than at 18°C, while retaining strong clustering support, although this cluster was heterogeneous at the level of individual genes (see individual gene trajectories below). Higher k values mainly subdivided the largest cluster or split the four-gene cluster further, with substantially lower clustering support. We therefore retained k = 3 as the most biologically informative clustering solution.
+Silhouette width was highest for k = 2 (0.684) and declined at k = 3 (0.433) and higher k values (0.390–0.418 for k = 4–6). The k = 3 solution only subdivided the largest cluster into two clusters with the same overall architecture. We therefore retained k = 2.
 
-Cluster 1 (34 genes)
+Cluster 1 (36 genes)
 
-West: progressive decrease
-Hybrid: progressive decrease (reduced magnitude)
-South: transient valley at 15°C followed by recovery at 18°C
+West and Hybrid: decrease across the temperature gradient (hybrids with reduced magnitude)
+South: decrease between 12°C and 15°C, followed by an increase at 18°C
 
 Cluster 2 (7 genes)
 
-West: stable expression between 12°C and 15°C, followed by a strong increase at 18°C
-Hybrid: weak increase at 18°C
+West: little change between 12°C and 15°C, followed by a strong increase at 18°C
+Hybrid: weaker increase at 18°C
 South: progressive decrease
 
-Cluster 3 (4 genes; including TM6SF1 and SAMD9L; heterogeneous)
-
-Common feature: higher mean Southern expression than in Western and Hybrid fish at 12°C and/or 15°C
-West and Hybrid: trajectories differed among the four genes; the cluster-mean profile (West transient peak at 15°C, Hybrid shallow transient valley) mainly reflects a single gene (TRINITY_GG_951_c83_g1, transmembrane protein 150A-like)
-
-These results indicate that Tier 2b genes are dominated by a common response trajectory (Cluster 1; 34 genes), characterized by reduced expression between 12°C and 15°C in all origins followed by divergent responses at 18°C: the Southern 18°C mean recovered toward 12°C levels (largely reflecting L1158; see the PCA sensitivity analysis), whereas Western fish and hybrids remained downregulated. Cluster 2 also showed its greatest expression differences among origins at 18°C, with expression increasing in Western fish but decreasing in Southern fish. In both clusters, Western and Hybrid fish followed similar trajectories, with hybrids generally displaying reduced response magnitudes, whereas Southern fish exhibited distinct expression patterns. Most Tier 2b genes therefore showed their strongest population-specific expression differences under the warmest treatment.
-
-In contrast, Cluster 3 showed its largest expression differences among origins at 12°C and 15°C, driven by elevated mean expression in Southern fish at the cooler treatments. This cluster was small and heterogeneous: its four genes shared higher Southern expression at 12°C and/or 15°C, but otherwise followed different trajectories (see individual gene trajectories below). It included the well-annotated genes Transmembrane 6 superfamily member 1 (TM6SF1) and Sterile alpha motif domain-containing protein 9-like (SAMD9L). At higher k values (k = 5), these two genes separated into distinct trajectories: TM6SF1 showed its highest Southern expression at 12°C, whereas SAMD9L clustered with genes showing a pronounced Southern expression peak at 15°C. For both genes, the Southern elevation was accompanied by a very large standard deviation. The per-individual values (see below) show that the SAMD9L peak at 15°C was driven by a single Southern individual, whereas TM6SF1 expression at 12°C was bimodal, with three of five Southern individuals (and one hybrid) showing high expression and the remaining individuals showing expression similar to Western fish. Cluster 3 therefore provides only weak evidence that population-specific thermal responses also occur at cooler temperatures. Notably, SAMD9L lacked a corresponding genome-based annotation despite strong support from transcriptome-based annotations, indicating that transcriptome-guided annotation can recover biologically relevant genes that may be absent from genome-based annotations.
+In both clusters, the largest expression differences among origins occurred at 18°C, and Western and Hybrid fish followed similar trajectories, with hybrids showing reduced response magnitudes. The Southern 18°C mean averages two contrasting individuals, and the PCA sensitivity analysis showed that the Southern reversal at 18°C is driven by L1158, so this pattern should be interpreted with caution.
 
 ### Tier 3 Misexpressed Genes
-```{r}
+```{r eval=run_tier3_mis}
 tier3_k <- evaluate_k(
   build_profile_matrix(
     tier3_mis_genes,
@@ -1623,25 +1688,11 @@ tier3_explore <- explore_clusters(
 )
 ```
 
-Tier 3 Misexpressed genes exhibited substantially weaker clustering structure than the other gene sets, with a maximum silhouette width of 0.273 for k = 2. This suggests that hybrid misexpression is distributed across a diverse range of transcriptional response patterns rather than being dominated by a small number of discrete trajectory classes. Because k = 2 provided the strongest clustering support, we retained this solution for subsequent interpretation.
-
-Cluster 1 (434 genes)
-
-West: progressive increase
-Hybrid: progressive increase 
-South: transient peak
-
-Cluster 2 (293 genes)
-
-West: progressive decrease
-Hybrid: progressive decrease (reduced magnitude)
-South: transient valley
-
-The two clusters represent broad opposing transcriptional response patterns. Cluster 1 was characterized by increasing expression with temperature in West and Hybrid fish together with a transient peak response in South fish, whereas Cluster 2 exhibited decreasing expression in West and Hybrid fish and a transient valley response in South fish. However, the relatively low silhouette widths and the absence of additional well-supported trajectory classes indicate that misexpressed genes do not form a small number of discrete expression programs. Instead, hybrid misexpression appears to be distributed across diverse transcriptional response patterns, consistent with the heterogeneous nature of regulatory incompatibilities.
+`r if (!run_tier3_mis) paste0('Clustering was not run: the gene-level classification identified ', length(tier3_mis_genes), ' misexpressed genes, fewer than the minimum of ', min_set_size, '.')`
 
 ### Tier 1 ∩ Tier 3 Misexpressed Genes
 #### Evaluation of clustering solutions
-```{r}
+```{r eval=run_tier1_tier3}
 # Evaluate clustering solutions
 tier1_tier3_k <- evaluate_k(
   build_profile_matrix(
@@ -1665,7 +1716,7 @@ tier1_tier3_explore <- explore_clusters(
 )
 ```
 #### Cluster membership (k = 4)
-```{r}
+```{r eval=run_tier1_tier3}
 # Extract gene IDs assigned to each cluster for k = 4
 tier1_tier3_cluster_membership_k4 <- tibble(
   gene_id = names(tier1_tier3_explore$k_4$clusters),
@@ -1686,7 +1737,7 @@ tier1_tier3_cluster_membership_k4 %>%
   )
 ```
 #### Cluster annotations (k = 4)
-```{r}
+```{r eval=run_tier1_tier3}
 # Merge cluster assignments with annotations
 tier1_tier3_cluster_annotations <- tier1_tier3_cluster_membership_k4 %>%
   left_join(
@@ -1724,41 +1775,11 @@ tier1_tier3_cluster_annotations %>%
 ```
 
 
-Silhouette width was nearly identical for k = 2 (0.577), k = 3 (0.574) and k = 4 (0.572), before declining at k = 5 (0.521) and k = 6 (0.451). Because clustering support did not distinguish among k = 2–4, the choice among these solutions was based on interpretability. The k = 4 solution resolved four distinct multi-origin expression patterns: compared with the k = 3 solution, it separated a cluster of increasing-expression genes into two response profiles, one characterized by transient peak responses across all origins and another characterized by progressive increases in West and Hybrid fish together with a transient peak response in South fish. These four patterns correspond to the four response classes identified in the broader Tier 1 gene set. We therefore retained k = 4, while noting that with 17 genes the individual clusters are small (3–6 genes) and should be regarded as descriptive.
-
-Cluster 1 (6 genes)
-
-West: progressive decrease (strongest magnitude)
-Hybrid: progressive decrease (intermediate magnitude)
-South: weak progressive decrease (lowest magnitude)
-
-Cluster 2 (3 genes)
-
-West: transient peak 
-Hybrid: transient peak (lowest magnitude)
-South: transient peak (strongest magnitude)
-
-Cluster 3 (5 genes)
-
-West: transient valley (weakest magnitude)
-Hybrid: transient valley
-South: transient valley (strongest magnitude)
-
-Cluster 4 (3 genes)
-
-West: progressive increase
-Hybrid: progressive increase (lower magnitude)
-South: transient peak
-
-These results indicate that misexpressed Tier 1 genes are distributed across multiple transcriptional response patterns. Notably, the k = 4 solution recovered the same major response architectures observed in the broader Tier 1 gene set, despite representing only 17 genes. Functional annotations were diverse across all four clusters and did not reveal obvious cluster-specific functional categories. This suggests that hybrid misexpression is not restricted to a particular subset of Tier 1 genes, but instead affects genes spanning several distinct temperature-response programs and biological functions.
+`r if (!run_tier1_tier3) paste0('Clustering was not run: ', length(tier1_tier3_mis_genes), ' Tier 1 genes were misexpressed, fewer than the minimum of ', min_set_size, '.')`
 
 ### Summary
 
-Hierarchical clustering revealed that different gene sets were characterized by distinct transcriptional response architectures. Tier 1 genes recovered multiple temperature-response patterns, but a consistent feature across clusters was that Southern fish exhibited stronger non-linear responses than Western and Hybrid fish, whereas hybrid trajectories generally resembled those of Western fish with reduced response magnitudes. In contrast, Tier 2 genes were dominated by two broad expression programs, demonstrating that transcriptional differences among populations can arise through both differences in expression level despite similar response trajectories and differences in the trajectory of the transcriptional response itself.
-
-Interaction genes and Tier 2b local adaptation candidates exhibited the strongest evidence for origin-specific thermal responses. In both gene sets, Western and Hybrid fish followed similar trajectories, whereas the Southern means typically reversed direction between 15°C and 18°C, a pattern largely driven by one of the two Southern 18°C individuals (L1158). Most Tier 2b candidates exhibited their strongest population-specific expression differences under the warmest treatment, consistent with the strong increase in parental divergence observed at 18°C. A small, heterogeneous cluster of Tier 2b genes, including TM6SF1 and SAMD9L, showed its largest population differences at 12°C and 15°C, but these differences were driven by a single Southern individual (SAMD9L) or by bimodal expression among individuals (TM6SF1), so this provides only weak evidence that population-specific responses can also occur at cooler temperatures.
-
-In contrast, Tier 3 misexpressed genes exhibited comparatively weak clustering structure despite comprising hundreds of genes. Misexpressed genes were distributed across multiple response architectures, and the Tier 1 ∩ Tier 3 overlap recovered the same major trajectory patterns observed in the broader Tier 1 gene set. Together with the limited overlap of misexpressed genes across temperatures observed in the Tier 3 analysis, these results indicate that hybrid misexpression is distributed across diverse genes and transcriptional response patterns rather than concentrated within a distinct regulatory program.
+Hierarchical clustering resolved distinct response architectures in each gene set. In Tier 1 genes, all origins shared the direction of the response, but in the two largest clusters Western fish and hybrids continued to change between 15°C and 18°C, whereas the Southern response levelled off. Tier 2 genes formed two clusters, in which Southern fish differed from Western fish either in expression level along a similar trajectory or also in trajectory shape. In interaction genes and most Tier 2b genes (36 of 43), Western fish and hybrids followed similar, largely monotonic trajectories, whereas the Southern means reversed between 15°C and 18°C, a pattern largely driven by one of the two Southern 18°C individuals (L1158); in the remaining seven Tier 2b genes, expression increased at 18°C in Western fish and, less strongly, in hybrids, but decreased progressively in Southern fish. In all gene sets, hybrid cluster means followed Western trends with smaller amplitude, and no cluster showed a hybrid-specific trajectory. Misexpressed genes were too few to cluster at the gene level.
 
 
 ## Individual gene trajectories 
@@ -1850,19 +1871,19 @@ plot_gene_panel <- function(
 ### Tier 2b
 ```{r}
 # ============================================================
-# TIER 2b (k = 3)
+# TIER 2b (k = 2)
 # ============================================================
 
-tier2b_cluster_membership_k3 <- tibble(
-  gene_id = names(tier2b_explore$k_3$clusters),
-  cluster = tier2b_explore$k_3$clusters
+tier2b_cluster_membership_k2 <- tibble(
+  gene_id = names(tier2b_explore$k_2$clusters),
+  cluster = tier2b_explore$k_2$clusters
 )
 
 # ------------------------------------------------------------
 # Cluster membership
 # ------------------------------------------------------------
 
-tier2b_cluster_membership_k3 %>%
+tier2b_cluster_membership_k2 %>%
   arrange(cluster) %>%
   group_by(cluster) %>%
   summarise(
@@ -1871,17 +1892,17 @@ tier2b_cluster_membership_k3 %>%
     .groups = "drop"
   ) %>%
   knitr::kable(
-    caption = "Tier 2b gene membership by cluster (k = 3)"
+    caption = "Tier 2b gene membership by cluster (k = 2)"
   )
 
 # ------------------------------------------------------------
 # Cluster profiles
 # ------------------------------------------------------------
 
-tier2b_explore$k_3$profile_table %>%
+tier2b_explore$k_2$profile_table %>%
   knitr::kable(
     digits = 2,
-    caption = "Cluster profiles for k = 3"
+    caption = "Cluster profiles for k = 2"
   )
 
 # ------------------------------------------------------------
@@ -1890,9 +1911,9 @@ tier2b_explore$k_3$profile_table %>%
 
 tier2b_gene_plots <- list()
 
-for(cl in sort(unique(tier2b_cluster_membership_k3$cluster))) {
+for(cl in sort(unique(tier2b_cluster_membership_k2$cluster))) {
 
-  cluster_genes <- tier2b_cluster_membership_k3 %>%
+  cluster_genes <- tier2b_cluster_membership_k2 %>%
     filter(cluster == cl) %>%
     pull(gene_id)
 
@@ -1917,11 +1938,11 @@ for(cl in sort(unique(tier2b_cluster_membership_k3$cluster))) {
 }
 ```
 
-```{r tier2b_cluster3_individuals, fig.width=9, fig.height=6}
-# Per-individual expression of the Tier 2b Cluster 3 genes, to check whether
-# the elevated Southern means are driven by single individuals
-tier2b_c3_genes <- tier2b_cluster_membership_k3 %>%
-  filter(cluster == 3) %>%
+```{r tier2b_cluster2_individuals, fig.width=9, fig.height=6}
+# Per-individual expression of the Tier 2b Cluster 2 genes (smaller cluster),
+# to check whether the cluster-mean differences are driven by single individuals
+tier2b_c3_genes <- tier2b_cluster_membership_k2 %>%
+  filter(cluster == 2) %>%
   pull(gene_id)
 
 tier2b_c3_individuals <- expand.grid(
@@ -1949,15 +1970,15 @@ ggplot(
     x = "Temperature (°C)",
     y = "Length-corrected VST expression",
     colour = "Origin",
-    title = "Tier 2b Cluster 3: expression of individual fish"
+    title = "Tier 2b Cluster 2: expression of individual fish"
   ) +
   theme_minimal()
 ```
 
-Individual gene trajectories were consistent within Clusters 1 and 2 and closely followed the cluster-mean profiles. Cluster 3 was heterogeneous: its four genes shared higher Southern expression at 12°C and/or 15°C, but the cluster-mean profile mainly reflected a single gene (TRINITY_GG_951_c83_g1). The per-individual values show that the SAMD9L (TRINITY_GG_722_c27_g2) peak at 15°C was driven by a single Southern individual. TM6SF1 (TRINITY_GG_759_c39_g1) expression at 12°C was instead bimodal: three of five Southern individuals and one hybrid showed high expression, whereas the remaining fish at 12°C, and all fish at 15°C and 18°C, showed low expression. Such on/off expression among individuals may reflect a segregating regulatory variant or family structure rather than a temperature-specific population response. In contrast, the elevated Southern expression of TRINITY_GG_951_c83_g1 at 15°C and 18°C was consistent across Southern individuals.
+Per-individual expression of the genes in the smaller cluster (Cluster 2) is shown above, to check whether the cluster-mean differences are driven by single individuals. They were not: the Western increase at 18°C was consistent across Western individuals, and in most genes both Southern individuals had low expression at 15°C and 18°C, whereas hybrid expression at 18°C varied among individuals.
 
 ### Tier 1 ∩ Tier 3 misexpressed
-```{r}
+```{r eval=run_tier1_tier3}
 # ============================================================
 # TIER 1 ∩ TIER 3 (k = 4)
 # ============================================================
@@ -2029,7 +2050,7 @@ Individual gene trajectories closely matched the expression patterns identified 
 
 ### Tier 2b ∩ Tier 3 misexpressed
 
-```{r}
+```{r eval=run_tier2b_tier3}
 # ============================================================
 # TIER 2b ∩ TIER 3 MISEXPRESSED
 # ============================================================
@@ -2082,7 +2103,7 @@ tier2b_tier3_gene_plot <- plot_gene_panel(
 print(tier2b_tier3_gene_plot)
 
 ```
-The overlap between Tier 2b and Tier 3 misexpressed genes consisted of a single CD81-like gene that exhibited within-range misexpression only at 18°C, indicating that hybrid expression remained intermediate between the parental expression levels despite being significantly differentiated from both parental populations. While the overall number of misexpressed genes showed little variation across temperatures and substantial trajectory heterogeneity overall, this finding raises the possibility that hybridization may disrupt expression of particular local thermal adaptation candidates under warmer conditions.
+`r if (run_tier2b_tier3) paste0('The overlap between Tier 2b and Tier 3 misexpressed genes (', length(tier2b_tier3_mis_genes), ' gene(s)) is shown above.') else 'No Tier 2b gene was misexpressed in hybrids at the gene level.'`
 
 
 ## South-West expression divergence across temperatures
@@ -2176,11 +2197,12 @@ plot_data <- bind_rows(
     filter(gene %in% tier2b_genes) %>%
     mutate(Gene_Set = "Tier 2b"),
 
-  divergence_by_gene %>%
+  # Misexpressed sets only if they have at least min_set_size genes
+  if (run_tier3_mis) divergence_by_gene %>%
     filter(gene %in% tier3_mis_genes) %>%
     mutate(Gene_Set = "Tier 3 Misexpressed"),
 
-  divergence_by_gene %>%
+  if (run_tier1_tier3) divergence_by_gene %>%
     filter(gene %in% tier1_tier3_mis_genes) %>%
     mutate(Gene_Set = "Tier1 ∩ Tier3 Misexpressed")
 )
@@ -2269,40 +2291,42 @@ ggplot(
 
 #### Divergence patterns across temperatures
 
-- **12°C:** Tier 2 ≈ Tier 2b > Tier 3 Misexpressed ≈ Interaction genes > Tier 1, with Tier1 ∩ Tier3 Misexpressed intermediate and overlapping both Tier 1 and Tier 3 Misexpressed owing to its wide confidence interval
+```{r divergence_prose_helpers, include=FALSE}
+dv <- function(gs, t) { x <- bootstrap_results[bootstrap_results$Gene_Set == gs & as.character(bootstrap_results$temperature) == t, ]
+  sprintf("%.3f (95%% CI = %.3f–%.3f)", x$Mean_Divergence, x$CI_Lower, x$CI_Upper) }
+dm <- function(gs, t) sprintf("%.3f", bootstrap_results$Mean_Divergence[bootstrap_results$Gene_Set == gs & as.character(bootstrap_results$temperature) == t])
+sv <- function(gs, who) { col <- c("L1126 only" = "Div_18_L1126_only", "L1158 only" = "Div_18_L1158_only")[[who]]
+  sprintf("%.3f", divergence_18_table[[col]][divergence_18_table$Gene_Set == gs]) }
+```
 
-- **15°C:** Tier 2 ≈ Interaction genes > Tier 3 Misexpressed ≈ Tier 1 ≥ Tier1 ∩ Tier3 Misexpressed, whereas Tier 2b overlaps all major gene sets due to its wide confidence interval.
+- **12°C:** Tier 2 > Tier 2b > interaction genes > Tier 1
 
-- **18°C:** Tier 2b > Interaction genes > Tier 2 ≥ Tier 1 > Tier 3 Misexpressed ≈ Tier1 ∩ Tier3 Misexpressed
+- **15°C:** Tier 2 ≈ interaction genes > Tier 1, whereas Tier 2b overlaps all gene sets owing to its wide confidence interval
+
+- **18°C:** Tier 2b > interaction genes > Tier 2 > Tier 1
 
 #### Observations
 
-- At 12°C, Tier 2 genes showed the greatest parental divergence (0.380, 95% CI = 0.371–0.389), consistent with their definition as population-divergence genes, followed by Tier 2b genes (0.313, 95% CI = 0.246–0.408). The overlap in bootstrap confidence intervals suggests that Tier 2b candidates retain the elevated parental expression divergence characteristic of population-divergence genes.
+- At 12°C, Tier 2 genes showed the greatest parental divergence (`r dv("Tier 2", "12")`), consistent with their definition as population-divergence genes, followed by Tier 2b genes (`r dv("Tier 2b", "12")`).
 
-- At 15°C, divergence values converged across gene sets. This convergence was driven by a reduction in parental divergence among Tier 2 and Tier 2b genes relative to 12°C, together with increased divergence among Tier 1, interaction genes and Tier 3 Misexpressed genes. As a result, mean divergence values of these gene sets fell within a relatively narrow range (0.235–0.293). The Tier1 ∩ Tier3 Misexpressed overlap set showed similar divergence at 12°C and 15°C (0.177 and 0.167).
+- At 15°C, divergence values converged across gene sets: Tier 2 (`r dv("Tier 2", "15")`) and interaction genes (`r dv("Interaction genes", "15")`) were similar, Tier 1 genes were slightly lower (`r dv("Tier 1", "15")`), and Tier 2b genes had a broad confidence interval (`r dv("Tier 2b", "15")`).
 
-- Despite this overall convergence at 15°C, Tier 2 genes (0.287, 95% CI = 0.274–0.300) and interaction genes (0.286, 95% CI = 0.271–0.302) exhibited higher divergence than Tier 3 Misexpressed genes (0.239, 95% CI = 0.221–0.259) and Tier 1 genes (0.235, 95% CI = 0.215–0.255). In contrast, Tier 2b genes exhibited a broad confidence interval that overlapped all gene sets, and the Tier1 ∩ Tier3 Misexpressed overlap set (0.167, 95% CI = 0.101–0.243) overlapped Tier 1 and Tier 3 Misexpressed genes but fell below Tier 2 and interaction genes, reflecting the relatively small number of genes in these categories.
+- At 18°C, divergence increased in every gene set, most strongly in Tier 2b genes (`r dv("Tier 2b", "18")`), followed by interaction genes (`r dv("Interaction genes", "18")`), Tier 2 (`r dv("Tier 2", "18")`) and Tier 1 genes (`r dv("Tier 1", "18")`).
 
-- At 18°C, divergence increased in every gene set, and the magnitude of this increase differed markedly among gene sets. Tier 2b genes exhibited the highest divergence at 18°C (1.324, 95% CI = 1.167–1.484), followed by interaction genes (0.960, 95% CI = 0.929–0.992). Tier 2 (0.643, 95% CI = 0.624–0.663) and Tier 1 (0.585, 95% CI = 0.542–0.630) exhibited intermediate divergence, whereas Tier 3 Misexpressed genes showed substantially lower divergence (0.428, 95% CI = 0.399–0.460).
+- Tier 2b genes showed the largest temperature-dependent increase in divergence, rising from `r dm("Tier 2b", "12")` at 12°C to `r dm("Tier 2b", "18")` at 18°C and exceeding both Tier 2 and interaction genes at 18°C, consistent with their definition as genes combining population divergence with temperature-dependent divergence.
 
-- Tier 2b genes showed the largest temperature-dependent increase in divergence, rising from 0.313 at 12°C to 1.324 at 18°C. Their divergence might be expected to resemble either the broader Tier 2 or interaction gene sets. Instead, Tier 2b genes exceeded both groups at 18°C, becoming the most highly differentiated gene set. This pattern is consistent with the definition of Tier 2b as genes combining population divergence with temperature-dependent divergence.
-
-- Interaction genes also showed a strong divergence increase at 18°C, indicating that many of the significant origin-by-temperature interactions detected by DESeq2 reflect transcriptional differences that become most apparent under the warmest treatment.
-
-- Tier 1 genes exhibited the lowest parental divergence at 12°C (0.153, 95% CI = 0.142–0.164), consistent with their definition as conserved temperature-responsive genes. However, divergence increased with temperature, reaching 0.585 (95% CI = 0.542–0.630) at 18°C and exceeding that observed in the Tier 3 Misexpressed gene set (0.428). Because genes with significant interaction effects were excluded from Tier 1, this indicates that even genes without detectable origin-dependent temperature responses became increasingly differentiated between parental populations under warmer conditions.
-
-- The Tier1 ∩ Tier3 Misexpressed overlap set occupied an intermediate position between Tier 1 and Tier 3 Misexpressed genes at 12°C, consistent with its origin as an intersection of the two categories. At 18°C, its mean divergence (0.448) was similar to that of the broader Tier 3 Misexpressed gene set (0.428) and lower than that of Tier 1 genes (0.585), although its confidence interval was wide owing to the small size of the overlap set (95% CI = 0.297–0.611; not displayed in the figure) and overlapped both.
+- Tier 1 genes had the lowest divergence at 12°C (`r dv("Tier 1", "12")`), consistent with their definition as conserved temperature-responsive genes, but divergence increased to `r dm("Tier 1", "18")` at 18°C. Because genes with significant interaction effects were excluded from Tier 1, even genes without detectable origin-dependent temperature responses became more differentiated between the parental populations at the warmest treatment.
 
 
 #### Biological interpretations
 
 Tier 2b genes displayed substantial parental expression divergence at 12°C, consistent with their derivation from population-divergence genes, but also exhibited the strongest divergence increase at 18°C, where they became the most highly differentiated gene set, exceeding both Tier 2 and interaction genes. This indicates that combining population divergence with origin-specific thermal responses identifies a particularly differentiated subset of genes.
 
-Despite exhibiting the highest levels of parental divergence, only a single Tier 2b gene (CD81-like) was misexpressed in hybrids. In contrast, the broader set of Tier 3 misexpressed genes remained comparatively weakly diverged. These findings indicate that hybrid misexpression is not strongly associated with the magnitude of parental divergence and suggest that most population-specific regulatory differences remain compatible in hybrids. Nevertheless, the temperature-dependent misexpression of the highly divergent CD81-like gene raises the possibility that elevated temperature can expose regulatory incompatibilities at specific loci.
+Despite their high parental divergence, no Tier 2b gene was misexpressed in hybrids at the gene level (`r length(tier3_mis_genes)` misexpressed genes in total), suggesting that most population-specific regulatory differences remain compatible in hybrids.
 
 #### Caveat
 
-Only two Southern individuals were available at 15°C and 18°C, and the two Southern individuals reared at 18°C showed contrasting profiles: L1158 clustered with the 12°C samples and L1126 with the Southern 15°C samples (see PCA trajectories and model comparison report). The strong increase in South-West divergence at 18°C therefore reflects the distinct expression profiles of these two individuals, and whether they represent the Southern population as a whole cannot be determined with the present sample size. However, the number of Southern individuals alone does not appear to inflate divergence estimates: at 15°C, where only two Southern individuals were also available, divergence did not increase relative to 12°C for Tier 2 and Tier 2b genes and remained similar across gene sets. A downsampling analysis of the isoform-level differential expression results (see Tier 3 report) supported this interpretation: when only two of the five Southern individuals reared at 12°C were retained (all ten combinations, full model), the number of isoforms differentially expressed between Southern and Western fish ranged from 2,111 to 3,417. Southern–Western differential expression at 15°C (1,798 isoforms) fell below this range, whereas that at 18°C (5,490 isoforms) clearly exceeded it, indicating that the increased divergence at 18°C cannot be explained by the reduced number of Southern individuals alone. Instead, the PCA sensitivity analysis suggests that it largely reflects the 12°C-like profile of L1158, as a 12°C-like individual is expected to differ strongly from Western fish at 18°C. To quantify this, South-West divergence at 18°C was recalculated using each Southern 18°C individual separately.
+Only two Southern individuals were available at 15°C and 18°C, and the two Southern individuals reared at 18°C showed contrasting profiles: L1158 clustered with the 12°C samples and L1126 with the Southern 15°C samples (see PCA trajectories and model comparison report). The strong increase in South-West divergence at 18°C therefore reflects the distinct expression profiles of these two individuals, and whether they represent the Southern population as a whole cannot be determined with the present sample size. However, the number of Southern individuals alone does not appear to inflate divergence estimates: at 15°C, where only two Southern individuals were also available, divergence did not increase relative to 12°C for Tier 2 and Tier 2b genes and remained similar across gene sets. The downsampling analyses of the pairwise contrast report support this interpretation: with the Western 15°C and 18°C groups reduced to two individuals, Western fish still differed in more genes between 12°C and 18°C than Southern fish in every run, so the increased divergence at 18°C cannot be explained by the reduced number of Southern individuals alone. Instead, the PCA sensitivity analysis suggests that it largely reflects the 12°C-like profile of L1158, as a 12°C-like individual is expected to differ strongly from Western fish at 18°C. To quantify this, South-West divergence at 18°C was recalculated using each Southern 18°C individual separately.
 
 ```{r divergence_s18_sensitivity}
 # South-West divergence at 18 °C using both, one or the other Southern 18 °C individual
@@ -2326,6 +2350,7 @@ gene_set_list <- list(
   "Tier 3 Misexpressed"        = tier3_mis_genes,
   "Tier1 ∩ Tier3 Misexpressed" = tier1_tier3_mis_genes
 )
+gene_set_list <- gene_set_list[lengths(gene_set_list) >= min_set_size]
 
 divergence_18_table <- bind_rows(lapply(names(gene_set_list), function(gs) {
   # Mean divergence at 12 and 15 °C (all individuals), from the main analysis
@@ -2354,17 +2379,19 @@ knitr::kable(
   digits = 3,
   caption = "Mean South-West divergence (|S − W|) by temperature, with the 18°C value calculated from both, one or the other Southern 18°C individual"
 )
-```
-
-With L1126 alone, mean South-West divergence at 18°C was still clearly higher than at 12°C and 15°C in all gene sets (e.g. Tier 1: 0.450 vs. 0.153 and 0.235; Tier 2b: 0.848 vs. 0.313 and 0.293; interaction genes: 0.567 vs. 0.201 and 0.286). Because L1126 changed little between 15°C and 18°C, whereas Western fish continued to change, this increase mainly reflects the continued Western response at 18°C. L1158 inflated divergence further, most strongly among interaction genes (1.398) and Tier 2b genes (1.807), consistent with these gene sets having been selected partly on the basis of the Southern 18°C samples. Tier 2 divergence at 18°C was nearly identical for the two individuals (0.660 and 0.636), indicating that constitutive South-West differences were not affected by L1158. Divergence based on a single individual is somewhat inflated by sampling noise, because the absolute difference |S − W| increases with the variance of the Southern mean; the comparison between the two individuals, each based on one fish, is therefore more informative than the comparison with the two-individual estimate. Overall, the increase in South-West divergence at 18°C is supported by both Southern individuals, but its magnitude, particularly among interaction and Tier 2b genes, is substantially increased by L1158.
+```
+
+
+
+With L1126 alone, mean South-West divergence at 18°C was still clearly higher than at 12°C and 15°C in all gene sets (e.g. Tier 1: `r sv("Tier 1", "L1126 only")` vs. `r dm("Tier 1", "12")` and `r dm("Tier 1", "15")`; Tier 2b: `r sv("Tier 2b", "L1126 only")` vs. `r dm("Tier 2b", "12")` and `r dm("Tier 2b", "15")`; interaction genes: `r sv("Interaction genes", "L1126 only")` vs. `r dm("Interaction genes", "12")` and `r dm("Interaction genes", "15")`). Because L1126 changed little between 15°C and 18°C, whereas Western fish continued to change, this increase mainly reflects the continued Western response at 18°C. L1158 inflated divergence further, most strongly among interaction genes (`r sv("Interaction genes", "L1158 only")`) and Tier 2b genes (`r sv("Tier 2b", "L1158 only")`), consistent with these gene sets having been selected partly on the basis of the Southern 18°C samples. Tier 2 divergence at 18°C was nearly identical for the two individuals (`r sv("Tier 2", "L1126 only")` and `r sv("Tier 2", "L1158 only")`), indicating that constitutive South-West differences were not affected by L1158. Divergence based on a single individual is somewhat inflated by sampling noise, because the absolute difference |S − W| increases with the variance of the Southern mean; the comparison between the two individuals, each based on one fish, is therefore more informative than the comparison with the two-individual estimate. Overall, the increase in South-West divergence at 18°C is supported by both Southern individuals, but its magnitude, particularly among interaction and Tier 2b genes, is substantially increased by L1158.
 
 ## Summary
 
 PCA trajectory analyses showed that Western fish and hybrids continued to move away from the 12°C transcriptomic state between 15°C and 18°C in the whole transcriptome and all focal gene sets, with hybrid trajectories resembling those of Western fish but with reduced displacement. These patterns were robust to correction for body length. Southern group centroids suggested a return toward the 12°C state at 18°C, but the individual samples and the sensitivity analysis showed that this apparent reversal was driven entirely by one of the two Southern 18°C individuals (L1158), whose expression profile resembled that of 12°C fish in all gene sets. The other individual (L1126) showed little further change between 15°C and 18°C. With only two Southern individuals at 18°C, showing contrasting patterns, the Southern response between 15°C and 18°C cannot be characterized reliably.
 
-Hierarchical clustering revealed that different gene sets were characterized by distinct transcriptional response architectures. Tier 1 genes recovered multiple temperature-response patterns, and in the two largest clusters Southern responses levelled off or partially reversed at 18°C, whereas Western and Hybrid fish continued to change, with hybrids showing reduced response magnitudes. Tier 2 genes were dominated by two broad expression programs, demonstrating that transcriptional differences among populations can arise both through differences in expression level despite similar response trajectories and through differences in the trajectory of the transcriptional response itself. Interaction genes and most Tier 2b candidates followed a common architecture in which Western and Hybrid fish showed similar, largely monotonic responses, whereas the Southern means reversed direction between 15°C and 18°C, largely reflecting the 12°C-like profile of L1158. A small, heterogeneous cluster of Tier 2b genes, including TM6SF1 and SAMD9L, showed its largest population differences at 12°C and 15°C, but these differences were driven by a single Southern individual (SAMD9L) or by bimodal expression among individuals (TM6SF1). Tier 3 misexpressed genes exhibited weak clustering structure, and the Tier 1 ∩ Tier 3 overlap recovered the same major trajectory patterns as the broader Tier 1 gene set, indicating that hybrid misexpression is distributed across diverse genes and transcriptional response patterns rather than concentrated within a distinct regulatory program.
+Hierarchical clustering revealed that different gene sets were characterized by distinct transcriptional response architectures. In the two largest Tier 1 clusters, Western and Hybrid fish continued to change between 15°C and 18°C, with hybrids showing reduced response magnitudes, whereas the Southern response levelled off. Tier 2 genes formed two clusters, in which Southern fish differed from Western fish either in expression level along a similar trajectory or also in trajectory shape. Interaction genes and most Tier 2b candidates followed a common architecture in which Western and Hybrid fish showed similar, largely monotonic responses, whereas the Southern means reversed direction between 15°C and 18°C, largely reflecting the 12°C-like profile of L1158; the remaining Tier 2b genes increased at 18°C in Western fish and, less strongly, in hybrids, but decreased in Southern fish. Misexpressed genes were too few to cluster at the gene level.
 
-Expression divergence analyses showed that divergence between Southern and Western populations converged across gene sets at 15°C but increased markedly at 18°C in all gene sets. Tier 2b genes already exhibited substantial divergence at 12°C and showed the strongest increase at 18°C, where they became the most highly differentiated gene set. Despite their high divergence, only a single Tier 2b gene (CD81-like) was misexpressed in hybrids, and Tier 3 misexpressed genes remained comparatively weakly diverged, suggesting that hybrid misexpression is not strongly associated with the magnitude of parental divergence. The increase in divergence at 18°C was supported by both Southern 18°C individuals and mainly reflects the continued Western response between 15°C and 18°C, but its magnitude, particularly among interaction and Tier 2b genes, was substantially increased by the 12°C-like profile of one Southern individual (L1158), and should be interpreted with caution.
+Expression divergence analyses showed that divergence between Southern and Western populations converged across gene sets at 15°C but increased markedly at 18°C in all gene sets. Tier 2b genes already exhibited substantial divergence at 12°C and showed the strongest increase at 18°C, where they became the most highly differentiated gene set. Despite their high divergence, no Tier 2b gene was misexpressed in hybrids at the gene level. The increase in divergence at 18°C was supported by both Southern 18°C individuals and mainly reflects the continued Western response between 15°C and 18°C, but its magnitude, particularly among interaction and Tier 2b genes, was substantially increased by the 12°C-like profile of one Southern individual (L1158), and should be interpreted with caution.
 
 ## Variability among individuals within groups
 
@@ -2379,6 +2406,7 @@ dispersion_sets <- list(
   "Tier 2b"             = tier2b_genes,
   "Tier 3 misexpressed" = tier3_mis_genes
 )
+dispersion_sets <- dispersion_sets[lengths(dispersion_sets) >= min_set_size]
 expr_uncorrected <- assay(vsd)
 
 # distance of each sample to the centroid of its group (genes x samples matrix)
@@ -2454,7 +2482,7 @@ The data underlying the trajectory and divergence plots are saved so that public
 fig_data_dir <- "results/figures/manuscript_data"
 dir.create(fig_data_dir, recursive = TRUE, showWarnings = FALSE)
 
-trajectory_sets <- list(
+trajectory_sets <- Filter(Negate(is.null), list(
   "Whole transcriptome"          = whole_transcriptome_results,
   "Tier 1"                       = tier1_results,
   "Tier 2"                       = tier2_results,
@@ -2462,7 +2490,7 @@ trajectory_sets <- list(
   "Tier 2b"                      = tier2b_results,
   "Tier 3 misexpressed"          = tier3_results,
   "Tier 1 ∩ Tier 3 misexpressed" = tier1_tier3_results
-)
+))
 
 write_csv(
   bind_rows(lapply(names(trajectory_sets), function(nm)
@@ -2582,7 +2610,7 @@ ggsave(
   dpi = 300
 )
 
-ggsave(
+if (run_tier3_mis) ggsave(
   "results/expression_trajectories/figures/pca_tier3_misexpressed.png",
   plot = tier3_results$plot,
   width = 8,
@@ -2590,7 +2618,7 @@ ggsave(
   dpi = 300
 )
 
-ggsave(
+if (run_tier1_tier3) ggsave(
   "results/expression_trajectories/figures/pca_tier1_tier3_misexpressed.png",
   plot = tier1_tier3_results$plot,
   width = 8,
@@ -2627,14 +2655,14 @@ ggsave(
 )
 
 ggsave(
-  "results/expression_trajectories/figures/clustering_tier2b_k3.png",
-  plot = tier2b_explore$k_3$plot,
+  "results/expression_trajectories/figures/clustering_tier2b_k2.png",
+  plot = tier2b_explore$k_2$plot,
   width = 10,
   height = 6,
   dpi = 300
 )
 
-ggsave(
+if (run_tier3_mis) ggsave(
   "results/expression_trajectories/figures/clustering_tier3_k2.png",
   plot = tier3_explore$k_2$plot,
   width = 10,
@@ -2642,7 +2670,7 @@ ggsave(
   dpi = 300
 )
 
-ggsave(
+if (run_tier1_tier3) ggsave(
   "results/expression_trajectories/figures/clustering_tier1_tier3_k4.png",
   plot = tier1_tier3_explore$k_4$plot,
   width = 10,
@@ -2715,7 +2743,7 @@ for(plot_name in names(tier2b_gene_plots)) {
 # TIER 1 ∩ TIER 3 INDIVIDUAL GENE PANELS
 # ------------------------------------------------------------
 
-for(plot_name in names(tier1_tier3_gene_plots)) {
+if (run_tier1_tier3) for(plot_name in names(tier1_tier3_gene_plots)) {
 
   ggsave(
     filename = file.path(
@@ -2738,7 +2766,7 @@ for(plot_name in names(tier1_tier3_gene_plots)) {
 # TIER 2b ∩ TIER 3 MISEXPRESSED GENE
 # ------------------------------------------------------------
 
-ggsave(
+if (run_tier2b_tier3) ggsave(
   filename = file.path(
     "results/expression_trajectories/figures/individual_gene_panels",
     "tier2b_tier3_misexpressed_gene.png"

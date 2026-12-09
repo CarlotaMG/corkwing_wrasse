@@ -45,6 +45,8 @@ The table of contents groups the analyses by directory. Because several analyses
 
 The annotation integration uses the Tier gene sets and produces the annotation table used by the pairwise and trajectory analyses, which is why it falls between the differential expression analyses.
 
+All R reports and manuscript figures can be re-rendered in this order with [`scripts/knit_all.R`](scripts/knit_all.R) (run as an RStudio background job from the `chapter1_rnaseq` folder). All gene-level analyses use the same expression filter (at least 10 reads in at least 2 samples, the size of the smallest group), defined in [`scripts/DE/DE_filters.R`](scripts/DE/DE_filters.R).
+
 ---
 
 ## Project Structure
@@ -103,6 +105,7 @@ The following environment modules were loaded on Saga (Sigma2 cluster):
 - BLAST+/2.14.1-gompi-2023a
 - Python/3.10.8-GCCcore-12.2.0
 - InterProScan/5.62-94.0-foss-2022a
+- R-bundle-Bioconductor/3.22-foss-2025b-R-4.5.2
 #### Special tools
 SignalP 6.0 (licensed DTU distribution) and DeepTMHMM (Apptainer image) were integrated into annotation workflows.
 #### R-based analyses

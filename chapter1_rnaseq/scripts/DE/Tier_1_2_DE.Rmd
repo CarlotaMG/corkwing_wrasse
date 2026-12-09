@@ -94,8 +94,11 @@ dds <- DESeqDataSetFromMatrix(
   design    = ~ temperature + origin + length
 )
 
-# Filter out lowly expressed transcripts (keep those with total count ≥ 10 across all samples
-dds <- dds[rowSums(counts(dds)) >= 10, ]
+# Keep genes with at least 10 reads in at least 2 samples (2 = size of the
+# smallest group, Southern fish at 15 and 18 °C); same filter as all DE
+# reports (scripts/DE/DE_filters.R)
+source("scripts/DE/DE_filters.R")
+dds <- filter_expressed(dds, min_count = 10, min_samples = 2)
 # Run DESeq2 pipeline (estimate size factors, dispersions, and fit model)
 dds <- DESeq(dds)
 # Extract coefficient names for downstream contrasts
@@ -259,7 +262,7 @@ write.csv(
 ```
 
 
-The West vs South comparison yielded 1,498 DE genes, highlighting strong transcriptional divergence between parental populations. In contrast, hybrid comparisons revealed far fewer DE genes (214 vs West, 219 vs South), showing that hybrids resemble both parental populations overall, though they also exhibit distinct differences in a subset of genes.
+The South vs West comparison yielded by far the most DE genes (see the summary table above), highlighting transcriptional divergence between the parental populations. In contrast, hybrid comparisons revealed far fewer DE genes, showing that hybrids resemble both parental populations overall, though they also exhibit distinct differences in a subset of genes.
 
 
 # Venn diagrams
@@ -548,7 +551,7 @@ write.csv(
 
 
 ## Tier 3: Hybrid Inheritance
-In contrast to the other tiers, Tier 3 was analyzed separately using the condition model applied to an isoform‑level abundance matrix rather than a gene‑level matrix. Each origin–temperature combination was treated as a distinct group, allowing us to identify transcripts differentially expressed in hybrids relative to parental lines. This separate analysis highlights how parental expression programs are inherited, maintained, or disrupted in hybrids.
+Tier 3 is analysed in a separate report at the gene level, following Coolon et al. (2014): within each temperature, hybrids are compared with each parental population in a model in which each origin–temperature combination forms a group, and genes are classified as conserved, West- or South-dominant, additive, or misexpressed (over- or underdominant). An isoform-level version is kept for comparison. This separate analysis highlights how parental expression programs are inherited, maintained, or disrupted in hybrids.
 
 
 ## Summary of Gene Extraction
@@ -567,7 +570,7 @@ data.frame(
 
 # Summary
 
-This report defines gene sets for downstream analyses using the additive DESeq2 model (~ temperature + origin + length) in combination with genes showing significant origin × temperature interaction effects. Of the 593 genes differentially expressed in all pairwise temperature contrasts, 90 showed significant interaction effects and were excluded, yielding 503 Tier 1 genes representing a conserved temperature response. Of the 1,498 genes differentially expressed between Southern and Western fish, 1,453 showed no significant interaction effect (Tier 2, constitutive population divergence), whereas 45 showed significant interaction effects (Tier 2b, temperature-dependent population divergence and candidates for local thermal adaptation). These gene sets were saved for downstream functional enrichment, expression trajectory and hybrid inheritance analyses.
+This report defines gene sets for downstream analyses using the additive DESeq2 model (~ temperature + origin + length) in combination with genes showing significant origin × temperature interaction effects. Of the `r format(length(tier1_all), big.mark = ",")` genes differentially expressed in all pairwise temperature contrasts, `r format(length(intersect(tier1_all, interaction_genes)), big.mark = ",")` showed significant interaction effects and were excluded, yielding `r format(length(tier1_genes), big.mark = ",")` Tier 1 genes representing a conserved temperature response. Of the `r format(length(SW_genes), big.mark = ",")` genes differentially expressed between Southern and Western fish, `r format(length(tier2_genes), big.mark = ",")` showed no significant interaction effect (Tier 2, constitutive population divergence), whereas `r format(length(tier2b_genes), big.mark = ",")` showed significant interaction effects (Tier 2b, temperature-dependent population divergence and candidates for local thermal adaptation). These gene sets were saved for downstream functional enrichment, expression trajectory and hybrid inheritance analyses.
 
 
 # Session Info

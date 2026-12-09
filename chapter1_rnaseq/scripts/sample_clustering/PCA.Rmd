@@ -83,8 +83,11 @@ knitr::kable(sample_info, caption = "Sample metadata with morphometrics")
 # Ensure non-negative integer count
 abundance_matrix <- round(pmax(abundance_matrix, 0))  
 
-# Keep genes with total count ≥ 10 across all samples
-keep_genes <- rowSums(abundance_matrix) >= 10
+# Keep genes with at least 10 reads in at least 2 samples (2 = size of the
+# smallest group, Southern fish at 15 and 18 °C); same filter as the DE
+# reports (scripts/DE/DE_filters.R)
+source("scripts/DE/DE_filters.R")
+keep_genes <- expressed_rows(abundance_matrix, min_count = 10, min_samples = 2)
 abundance_matrix <- abundance_matrix[keep_genes, ]
 
 dds <- DESeqDataSetFromMatrix(
@@ -115,6 +118,24 @@ pcaData <- cbind(pcaData, as.data.frame(colData(vsd)))
 # Calculate percentage of variance explained by each PC
 percentVar <- round(100 * (pca$sdev^2 / sum(pca$sdev^2)), 1)
 
+# Export scores and variance explained for the manuscript figure
+# (scripts/sample_clustering/figure_pca.R)
+fig_data_dir <- "results/figures/manuscript_data"
+dir.create(fig_data_dir, recursive = TRUE, showWarnings = FALSE)
+write.csv(
+  data.frame(sample = pcaData$Sample,
+             origin = pcaData$origin,
+             temperature = pcaData$temperature,
+             PC1 = pcaData$PC1, PC2 = pcaData$PC2, PC3 = pcaData$PC3),
+  file.path(fig_data_dir, "pca_coordinates.csv"),
+  row.names = FALSE
+)
+write.csv(
+  data.frame(PC = paste0("PC", seq_along(percentVar)), percent_variance = percentVar),
+  file.path(fig_data_dir, "pca_variance_explained.csv"),
+  row.names = FALSE
+)
+
 ```
 
 
@@ -131,7 +152,7 @@ barplot(var_explained,
 ```
 
 
-The first three principal components explained 17.3%, 7.0%, and 5.4% of the total variance, respectively, accounting for 29.7% of the overall transcriptomic variation among samples. Because these components captured the largest proportion of variation, subsequent PCA visualizations focused on combinations of PC1, PC2, and PC3 to examine the major axes of transcriptomic structure.
+The first three principal components explained `r percentVar[1]`%, `r percentVar[2]`%, and `r percentVar[3]`% of the total variance, respectively, accounting for `r sum(percentVar[1:3])`% of the overall transcriptomic variation among samples. Because these components captured the largest proportion of variation, subsequent PCA visualizations focused on combinations of PC1, PC2, and PC3 to examine the major axes of transcriptomic structure.
 
 ### PCA plot function
 
@@ -381,7 +402,12 @@ cor_table <- data.frame(
 knitr::kable(cor_table, digits = 3,
              caption = "Spearman correlations between PC1 and morphometric traits")
 ```
-Spearman correlation tests confirmed that PC1 was significantly associated with both length (ρ = 0.42, P = 0.007) and weight (ρ = 0.50, P = 0.001), but not with condition factor (ρ ≈ 0, P = 0.78). These unadjusted correlations are partly confounded with temperature, because PC1 primarily separated temperature treatments and fish reared at warmer temperatures tended to be shorter; associations adjusted for temperature and origin are tested below. 
+```{r spearman_prose_helper, include=FALSE}
+sp <- function(ct) { p <- ct$p.value
+  sprintf("ρ = %.2f, P %s", ct$estimate, if (p < 0.001) "< 0.001" else paste("=", sprintf("%.3f", p))) }
+```
+
+Spearman correlation tests confirmed that PC1 was significantly associated with both length (`r sp(cor_results$PC1_vs_Length)`) and weight (`r sp(cor_results$PC1_vs_Weight)`), but not with condition factor (`r sp(cor_results$PC1_vs_CF)`). These unadjusted correlations are partly confounded with temperature, because PC1 primarily separated temperature treatments and fish reared at warmer temperatures tended to be shorter; associations adjusted for temperature and origin are tested below. 
 
 ### Spearman Correlation Analysis: PC2 vs Morphometrics
 ```{r Spearman_tests_PC2}
@@ -407,7 +433,7 @@ cor_table_PC2 <- data.frame(
 knitr::kable(cor_table_PC2, digits = 3,
              caption = "Spearman correlations between PC2 and morphometric traits")
 ```
-Spearman correlation tests showed that PC2 was not significantly associated with length (ρ = –0.11, P = 0.51), weight (ρ = –0.18, P = 0.28), or condition factor (ρ = –0.08, P = 0.64).
+Spearman correlation tests showed that PC2 was not significantly associated with length (`r sp(cor_results_PC2$PC2_vs_Length)`), weight (`r sp(cor_results_PC2$PC2_vs_Weight)`), or condition factor (`r sp(cor_results_PC2$PC2_vs_CF)`).
 
 ### Correlation Between Length and Weight
 ```{r cor_length_weight}
@@ -472,6 +498,9 @@ plot_partial_residuals <- function(data, trait, trait_label) {
 
   list(
     plot = p,
+    data = plot_df %>%
+      transmute(sample, temperature, origin, trait = trait_label,
+                trait_value, partial_PC1),
     stats = data.frame(
       Trait = trait_label,
       Estimate = estimate,
@@ -497,6 +526,19 @@ knitr::kable(
   trait_models,
   digits = 3,
   caption = "Association between PC1 and morphometric traits, adjusted for temperature and origin"
+)
+
+# Export partial residuals and model results for the manuscript figure
+# (scripts/sample_clustering/figure_pc1_morphometrics.R)
+write.csv(
+  bind_rows(partial_length$data, partial_weight$data, partial_cf$data),
+  "results/figures/manuscript_data/pc1_morphometrics_partial_residuals.csv",
+  row.names = FALSE
+)
+write.csv(
+  trait_models,
+  "results/figures/manuscript_data/pc1_morphometrics_models.csv",
+  row.names = FALSE
 )
 
 # Combined figure
@@ -526,9 +568,9 @@ Excluding L1158, length remained significantly associated with PC1 (estimate = `
 
 ## Summary 
 
-PCA identified temperature as the dominant source of transcriptomic variation. The first two principal components explained 17.3% and 7.0% of the variance, respectively. Samples exposed to 12°C formed a distinct cluster, whereas the 15°C and 18°C treatments occupied more similar regions of multivariate expression space and showed partial overlap. Population origin contributed a weaker component of variation. In the PC1-PC2 projection, Hybrid samples clustered within the range of variation observed for West individuals, whereas South samples tended to occupy a more distinct region of the ordination space. Despite this pattern, substantial overlap remained among all origin groups.
+PCA identified temperature as the dominant source of transcriptomic variation. The first two principal components explained `r percentVar[1]`% and `r percentVar[2]`% of the variance, respectively. Samples exposed to 12°C formed a distinct cluster, whereas the 15°C and 18°C treatments occupied more similar regions of multivariate expression space and showed partial overlap. Population origin contributed a weaker component of variation. In the PC1-PC2 projection, Hybrid samples clustered within the range of variation observed for West individuals, whereas South samples tended to occupy a more distinct region of the ordination space. Despite this pattern, substantial overlap remained among all origin groups.
 
-PC1 was positively associated with length and weight, and both associations remained significant after accounting for temperature and origin (length P = 0.017; weight P = 0.002). The length association was not driven by the outlying Southern 18°C individual L1158, as it was stronger when this individual was excluded (P < 0.001). In contrast, Fulton's condition factor, a proxy for energy reserves relative to body size, was not associated with PC1 or PC2, suggesting that differences in nutritional state did not structure transcriptomic variation. Because length and weight were strongly correlated (ρ = 0.90), length was retained as the proxy for body size and developmental stage.
+PC1 was positively associated with length and weight, and both associations remained significant after accounting for temperature and origin (length P = `r signif(trait_models$P[1], 2)`; weight P = `r signif(trait_models$P[2], 2)`). The length association was not driven by the outlying Southern 18°C individual L1158, as it was stronger when this individual was excluded (P < 0.001). In contrast, Fulton's condition factor, a proxy for energy reserves relative to body size, was not associated with PC1 or PC2, suggesting that differences in nutritional state did not structure transcriptomic variation. Because length and weight were strongly correlated (ρ = 0.90), length was retained as the proxy for body size and developmental stage.
 
 Together, these results indicate that temperature is the primary factor structuring transcriptomic profiles in *Symphodus melops*. Population origin contributed weaker transcriptomic structure, while variation in body size was associated with PC1, supporting the inclusion of length as a covariate in downstream differential expression analyses.
 

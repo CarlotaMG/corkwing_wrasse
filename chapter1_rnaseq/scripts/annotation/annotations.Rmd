@@ -1363,15 +1363,14 @@ ggplot(all_tiers_summary, aes(x=tier, y=percent, fill=annotation_class)) +
 ```
 
 
-Tier1 genes were predominantly well‑annotated (80.9%), whereas Tier2 (74.3%) and Tier2b (68.9%) showed lower proportions of well-annotated genes. Tier2b contains only 45 genes, so its proportions (68.9% well‑annotated, 20.0% unannotated) are imprecise, and the difference from Tier1 should not be over-interpreted.
+```{r annotation_class_prose, include=FALSE}
+pcls <- function(tr, cls = "Well-annotated") { x <- all_tiers_summary$percent[all_tiers_summary$tier == tr & all_tiers_summary$annotation_class == cls]
+  if (length(x) == 0) 0 else x }
+```
 
-Tier3 sets (misexpressed and parental) were predominantly well‑annotated (79.0–84.4%), with 8.5–11.3% of genes lacking annotation. Misexpressed genes were annotated at similar rates to West-like and South-like genes, indicating that misexpression does not preferentially involve unannotated or novel transcripts.
+Tier1 genes were predominantly well-annotated (`r pcls("Tier1")`%), whereas Tier2 (`r pcls("Tier2")`%) and Tier2b (`r pcls("Tier2b")`%) showed lower proportions of well-annotated genes. Tier2b contains only `r length(tier2b_genes)` genes, so its proportions (`r pcls("Tier2b")`% well-annotated, `r pcls("Tier2b", "Unannotated")`% unannotated) are imprecise, and the difference from Tier1 should not be over-interpreted.
 
-Intersections between tiers largely reflected the annotation properties of the parent sets. Overlaps between Tier1 and Tier3 categories were predominantly well‑annotated (83.3–100%). Overlaps involving Tier2b were small and more variable. The Tier2b∩Tier3_mis intersection contained a single, well‑annotated gene: a CD81‑like tetraspanin.
-
-The Tier2b∩Tier3_parent_S intersection contained three genes, one of which (TRINITY_GG_234_c142_g3) lacked functional annotation. It had no predicted open reading frame and did not overlap any genome gene model, so it may represent a non-coding transcript or a gene missing from the current genome annotation.
-
-The Tier2b∩Tier3_parent_W intersection (33 genes) was larger than the Tier2b∩Tier3_parent_S (3 genes) and Tier2b∩Tier3_mis (1 gene) intersections. Because only two Southern individuals were sequenced at 15°C and 18°C, the excess of West-like inheritance at these temperatures may partly reflect sample size (see the Tier 3 report) and should be interpreted with caution.
+At the gene level, the Tier 3 sets are small (`r length(tier3_mis_genes)` misexpressed and `r length(tier3_parent_S_genes)` South-dominant genes), except for the `r format(length(tier3_parent_W_genes), big.mark = ",")` West-dominant genes (`r pcls("Tier3_parent_W")`% well-annotated), most of which were classified at 18°C, where the classification depends on the Southern individual L1158 (see the gene-level Tier 3 report). The intersections of the Tier 3 sets with Tier1 and Tier2b are small (see the table above), so their annotation proportions are not interpreted.
 
 ------
 

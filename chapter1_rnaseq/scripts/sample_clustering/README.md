@@ -19,6 +19,13 @@ Gene-level counts are filtered and variance-stabilized (DESeq2 VST) before PCA. 
 - PCA score tables
 - Correlations and partial residual plots of principal components against morphometric variables
 - Sensitivity analysis excluding L1158
+- PCA scores and variance explained for the manuscript figure (`results/figures/manuscript_data/`)
+
+- Partial residuals and model results of PC1 against length, weight and condition factor for the manuscript figure (`results/figures/manuscript_data/`)
+
+The supplementary figures are drawn from these tables, run from the `chapter1_rnaseq` folder after the report:
+- [`figure_pca.R`](figure_pca.R): PCA, rows coloured by temperature and by origin (PC1–PC2, PC1–PC3, PC2–PC3)
+- [`figure_pc1_morphometrics.R`](figure_pc1_morphometrics.R): PC1 adjusted for temperature and origin against length, weight and condition factor
 
 ---
 
