@@ -4,7 +4,7 @@ This step investigates how gene expression changes across temperatures in Southe
 
 Variance-stabilized counts are corrected for body length before analysis. PCA trajectories describe how each origin moves through expression space across temperatures, for the whole transcriptome and for each gene set, with individual samples shown alongside group centroids. South–West expression divergence is quantified at each temperature with bootstrap confidence intervals. Genes with similar temperature profiles are grouped by hierarchical clustering, with the number of clusters evaluated using silhouette widths.
 
-Sensitivity analyses test the influence of the two Southern individuals reared at 18°C (L1158 and L1126) on the Southern trajectory and on South–West divergence at 18°C.
+Sensitivity analyses test the influence of the two Southern individuals reared at 18°C (L1158 and L1126) on the Southern trajectory and on South–West divergence at 18°C. Variability among individuals within groups is compared among origins at 12°C (permutation test), and between hybrids and Western fish at each temperature (exact permutation tests).
 
 ## Inputs
 
@@ -20,6 +20,7 @@ Sensitivity analyses test the influence of the two Southern individuals reared a
 - Sensitivity analyses for the Southern 18°C individuals
 - Gene expression clusters, cluster profiles and annotated cluster membership tables
 - Individual gene trajectory plots
+- Within-group variability tests (12°C among origins; hybrids vs Western fish at 12, 15 and 18°C)
 
 ## Results
 

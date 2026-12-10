@@ -2328,6 +2328,90 @@ Population divergence was strongly temperature dependent. Relatively few genes d
 
 Consistent with this pattern, local thermal adaptation candidates were concentrated almost exclusively in contrasts involving Southern fish at 18°C. `r length(intersect(SW18, tier2b_genes))` of `r length(tier2b_genes)` candidates were detected in the Southern versus Western contrast at 18°C and `r length(intersect(SH18, tier2b_genes))` of `r length(tier2b_genes)` in the Southern versus Hybrid contrast at 18°C, whereas `r length(intersect(c(HW12, HW15, HW18), tier2b_genes))` were detected in any Western versus Hybrid comparison. Hybrid expression of these candidates therefore resembled that of Western fish. Because Tier 2b genes were defined by origin-specific responses that are concentrated in the two Southern 18°C individuals, and because the excess of West-dominant inheritance at 18°C depends on L1158 (see the gene-level Tier 3 report), this should not be interpreted as preferential inheritance of Western expression.
 
+## Size of the hybrid temperature response
+
+Hybrids had fewer temperature-responsive genes than Western fish, but a count of genes passing a significance cutoff does not measure how much smaller the response is. This section measures the size of the response gene by gene in hybrids and Western fish, which were sampled with the same number of individuals and share one dispersion estimate per gene in the interaction model. The calculations are in `scripts/DE/hybrid_magnitude_functions.R`, which is also used by the leave-one-fish-out check (`scripts/DE/hybrid_magnitude_leave_one_out.R`).
+
+For each temperature step (15 vs 12°C, 18 vs 15°C, 18 vs 12°C):
+
+1. **Response size.** Unshrunken log2 fold changes (MLE) of the temperature response in hybrids and in Western fish, for genes not selected on significance. Genes with zero reads in any of the four groups compared are excluded. Because estimated fold changes include sampling noise, the mean squared fold change minus the mean squared standard error estimates the mean squared true response of each origin; the ratio of the square roots (hybrid / Western) is the noise-corrected size of the hybrid response relative to the Western response. The **signal share** (1 − mean squared standard error / mean squared fold change) shows how much of the spread in fold changes is real response; where it is only a few percent, the ratio is unreliable and is not interpreted. The **main result** uses genes with a mean normalized count of at least 10, because low-count fold changes are heavy-tailed and dominate a mean of squares; all genes and **responsive genes** (main subset with a significant average hybrid–Western response, a selection that treats both origins equally; because the same noisy estimates are used to select and to measure, it biases the ratio toward 1, so it is conservative for dampening, and genes responding in opposite directions in the two origins average out and drop from it, which the interaction test in step 2 covers) are shown for comparison. The all-genes ratio involves no selection but is more fragile; the responsive-gene ratio is more stable but conservative. The bootstrap interval over genes is too narrow, because genes are co-expressed and the real uncertainty comes from five fish per group; it is shown as a guide only (see the leave-one-fish-out check). The median absolute fold change ratio is shown for completeness but says little: it is close to 1 wherever most genes do not respond.
+2. **Genes whose response differs.** The interaction contrast (hybrid response − Western response) tested per gene (adjusted p < 0.05). The headline is the share of these genes with a smaller absolute response in hybrids. Direction (same or opposite) is reported separately, because a hybrid response close to zero has a random sign. Genes with an opposite and larger hybrid response are described as larger in hybrids, not as reversals, because a Western response close to zero also has a random sign; a reversal would require significant responses of opposite sign in both origins. No p-value is attached to the proportions, because genes are not independent.
+3. **Southern fish (exploratory).** The same noise-corrected size for the 15 vs 12°C response of Southern fish, compared with hybrids and Western fish. Only this step is used, because the 18°C comparisons depend on the 12°C-like individual L1158, and the result is exploratory because Southern fish at 15°C are represented by two individuals (compare the mean standard errors). It is also biased in a known direction: Southern fish were the most variable origin at 12°C, so with one shared dispersion estimate per gene their standard errors are too small and their noise-corrected response too large, which makes hybrids look more dampened relative to Southern fish than they are.
+
+```{r hybrid_response_magnitude}
+source("scripts/DE/hybrid_magnitude_functions.R")
+
+mag_dir <- "results/DE/hybrid_response_magnitude"
+dir.create(mag_dir, recursive = TRUE, showWarnings = FALSE)
+
+hyb_mag <- hybrid_magnitude(dds_interaction, min_mean = 10, alpha = 0.05,
+                            n_boot = 1000, do_boot = TRUE, do_south = TRUE)
+
+write_csv(hyb_mag$size,        file.path(mag_dir, "response_size_summary.csv"))
+write_csv(hyb_mag$interaction, file.path(mag_dir, "hybrid_vs_west_interaction_summary.csv"))
+write_csv(hyb_mag$south,       file.path(mag_dir, "response_size_south_15v12_exploratory.csv"))
+write_csv(hyb_mag$genes,       file.path(mag_dir, "hybrid_vs_west_gene_level.csv"))
+
+knitr::kable(
+  hyb_mag$size %>% mutate(across(where(is.double), ~ signif(.x, 3))),
+  caption = "Size of the temperature response in hybrids relative to Western fish. Ratio: noise-corrected root mean square of unshrunken log2 fold changes, hybrid / Western (bootstrap interval over genes as a guide only). Signal share: proportion of the spread in fold changes that is not sampling noise; ratios with signal shares of only a few percent are unreliable."
+)
+
+knitr::kable(
+  hyb_mag$interaction,
+  caption = "Genes whose temperature response differed between hybrids and Western fish (interaction contrast, adjusted p < 0.05): number with a smaller absolute response in hybrids, and direction of the hybrid response."
+)
+
+knitr::kable(
+  hyb_mag$south %>% mutate(across(where(is.double), ~ signif(.x, 3))),
+  caption = "Exploratory: noise-corrected size of the 15 vs 12°C response, hybrid / Southern, hybrid / Western and Southern / Western (mean count >= 10, reads in all six groups). Southern fish at 15°C are represented by two individuals, so Southern fold changes are much less precise (see mean standard errors)."
+)
+```
+
+```{r hybrid_response_magnitude_figure, fig.width = 10, fig.height = 7}
+step_labels <- c("15_vs_12" = "15 vs 12°C", "18_vs_15" = "18 vs 15°C", "18_vs_12" = "18 vs 12°C")
+
+plot_genes <- hyb_mag$genes %>%
+  filter(!excluded_zero_group, !is.na(lfc_W), !is.na(lfc_H), baseMean >= 10) %>%
+  mutate(contrast = factor(step_labels[contrast], levels = step_labels),
+         sig_int  = !is.na(padj_int) & padj_int < 0.05)
+
+p_scatter <- ggplot(plot_genes, aes(lfc_W, lfc_H)) +
+  geom_point(data = filter(plot_genes, !sig_int), colour = "grey75", size = 0.3, alpha = 0.4) +
+  geom_point(data = filter(plot_genes,  sig_int), colour = "#B2182B", size = 0.6, alpha = 0.8) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
+  coord_cartesian(xlim = c(-6, 6), ylim = c(-6, 6)) +
+  facet_wrap(~ contrast) +
+  labs(x = "Western log2 fold change", y = "Hybrid log2 fold change",
+       title = "A  Hybrid vs Western response per gene (red: response differs, adjusted p < 0.05)") +
+  theme_bw()
+
+p_density <- plot_genes %>%
+  select(contrast, Western = lfc_W, Hybrid = lfc_H) %>%
+  pivot_longer(c(Western, Hybrid), names_to = "origin", values_to = "lfc") %>%
+  filter(lfc != 0) %>%
+  ggplot(aes(abs(lfc), colour = origin)) +
+  geom_density() +
+  scale_x_continuous(trans = "log10") +
+  scale_colour_manual(values = c(Western = "#2C7BB6", Hybrid = "#1B9E77")) +
+  facet_wrap(~ contrast) +
+  labs(x = "Absolute log2 fold change (log scale)", y = "Density", colour = NULL,
+       title = "B  Distribution of response sizes (mean count >= 10)") +
+  theme_bw()
+
+p_scatter
+p_density
+
+dir.create("results/figures/manuscript", recursive = TRUE, showWarnings = FALSE)
+png("results/figures/manuscript/fig_hybrid_response_magnitude.png",
+    width = 10, height = 7.5, units = "in", res = 300)
+grid::grid.newpage()
+grid::pushViewport(grid::viewport(layout = grid::grid.layout(2, 1)))
+print(p_scatter, vp = grid::viewport(layout.pos.row = 1, layout.pos.col = 1))
+print(p_density, vp = grid::viewport(layout.pos.row = 2, layout.pos.col = 1))
+invisible(dev.off())
+```
+
 ## Save full results for the manuscript MA figures
 
 Full DESeq2 results (all genes) of the 18 pairwise contrasts, used by `figure_pairwise_MA.R`.

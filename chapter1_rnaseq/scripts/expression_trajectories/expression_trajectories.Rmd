@@ -2474,6 +2474,57 @@ write_csv(dispersion_12, file.path(disp_dir, "within_group_dispersion_12C_test.c
 write_csv(pairwise_dispersion, file.path(disp_dir, "within_group_pairwise_distances.csv"))
 ```
 
+### Hybrids and Western fish at 15°C and 18°C
+
+At 12°C, hybrids were about as variable as Western fish, but descriptively hybrids were more variable than Western fish at 15°C and 18°C in every gene set (mean pairwise distances above). Hybrids and Western fish are both represented by five individuals at every temperature, so their dispersion can be compared at each temperature. The test statistic is the difference in mean distance to the group centroid (hybrid − Western), and the P-value is exact and one-sided (hybrids more variable): hybrid and Western labels are reassigned among the ten fish of a temperature in all 252 possible ways, recomputing the centroids each time. The combined test over 15°C and 18°C sums the two differences, with labels reassigned within each temperature (all 252 × 252 combinations). 12°C is included for comparison. Note that the hybrid groups differ in maternal origin (Southern female breeders for 1, 4 and 2 of the five hybrids at 12°C, 15°C and 18°C), so greater hybrid variability cannot be separated from maternal effects.
+
+```{r within_group_dispersion_HW}
+hw_perm <- function(m, grp) {
+  # all assignments of the 5 hybrid labels among the 10 fish
+  n <- ncol(m)
+  combs <- combn(n, sum(grp == "H"))
+  stat <- function(h_idx) {
+    g <- rep("W", n); g[h_idx] <- "H"
+    d <- dist_to_centroid(m, g)
+    mean(d[g == "H"]) - mean(d[g == "W"])
+  }
+  list(obs  = stat(which(grp == "H")),
+       null = apply(combs, 2, stat))
+}
+
+dispersion_HW <- bind_rows(lapply(names(dispersion_sets), function(set) {
+  genes <- intersect(dispersion_sets[[set]], rownames(expr_matrix))
+  bind_rows(lapply(c("length-corrected", "uncorrected"), function(version) {
+    m <- if (version == "length-corrected") expr_matrix else expr_uncorrected
+    per_temp <- lapply(c("12", "15", "18"), function(t) {
+      idx <- which(metadata$temperature == t & metadata$origin %in% c("W", "H"))
+      grp <- as.character(metadata$origin[idx])
+      stopifnot(sum(grp == "H") == 5, sum(grp == "W") == 5)
+      hw_perm(m[genes, idx, drop = FALSE], grp)
+    })
+    names(per_temp) <- c("12", "15", "18")
+    rows <- bind_rows(lapply(names(per_temp), function(t) {
+      p <- per_temp[[t]]
+      data.frame(gene_set = set, version = version, temperature = t,
+                 diff_H_minus_W = p$obs,
+                 P_one_sided = mean(p$null >= p$obs - 1e-12))
+    }))
+    # combined 15 + 18°C: all combinations of the two null distributions
+    comb_null <- outer(per_temp[["15"]]$null, per_temp[["18"]]$null, `+`)
+    comb_obs  <- per_temp[["15"]]$obs + per_temp[["18"]]$obs
+    bind_rows(rows, data.frame(gene_set = set, version = version,
+                               temperature = "15 + 18",
+                               diff_H_minus_W = comb_obs,
+                               P_one_sided = mean(comb_null >= comb_obs - 1e-12)))
+  }))
+}))
+
+knitr::kable(dispersion_HW, digits = 3,
+             caption = "Dispersion of hybrids relative to Western fish (difference in mean distance to the group centroid, hybrid − Western) and exact one-sided permutation P-values (hybrids more variable)")
+
+write_csv(dispersion_HW, file.path(disp_dir, "within_group_dispersion_HW_test.csv"))
+```
+
 ## Data for manuscript figures
 
 The data underlying the trajectory and divergence plots are saved so that publication figures can be drawn without re-running this report (`scripts/expression_trajectories/figure_trajectories.R`).

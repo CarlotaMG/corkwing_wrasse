@@ -91,7 +91,7 @@ Full analysis report (code, plots, and summary tables): [Tier 3 Differential Exp
 
 ### Gene-level classification
 
-[Tier3_gene_DE.Rmd](Tier3_gene_DE.Rmd) repeats the inheritance classification for Trinity genes instead of isoforms, with the same classification rules. At isoform level, most South-like, West-like and misexpressed isoforms had zero reads in every individual of one group while their gene was expressed in all of these individuals, consistent with allelic variants assembled as separate isoforms; summing the isoforms of each gene removes this effect. The gene-level counts, filters and model are those of the pairwise analysis (section 4; filters in [`DE_filters.R`](DE_filters.R)), with a sensitivity analysis at 18°C without the Southern individual L1158 and a comparison with the isoform-level classification. Render with `knit_Tier3_gene.R`.
+[Tier3_gene_DE.Rmd](Tier3_gene_DE.Rmd) repeats the inheritance classification for Trinity genes instead of isoforms, with the same model (`~ length + condition`) and classification rules. At isoform level, most South-dominant, West-dominant and misexpressed isoforms had zero reads in every individual of one group while their gene was expressed in all of these individuals, consistent with allelic variants assembled as separate isoforms; summing the isoforms of each gene removes this effect. Expression filters are in [`DE_filters.R`](DE_filters.R). The report includes a sensitivity analysis at 18°C without the Southern individual L1158 and a comparison with the isoform-level classification. Render with `knit_Tier3_gene.R`.
 
 #### Inputs
 - Gene-level abundance matrix
@@ -169,6 +169,24 @@ Rscript scripts/DE/combine_downsample_W1518.R \
 results/DE/temperature_contrast_interaction_model/robustness/downsample_W1518 \
 results/DE/temperature_contrast_interaction_model/robustness/downsample_W1518_overlap_summary.csv
 ```
+
+### Size of the hybrid temperature response
+
+The report compares the size of the temperature response of hybrids and Western fish gene by gene (unshrunken log2 fold changes from the interaction model, noise-corrected root mean square ratio hybrid / Western, for 15 vs 12°C, 18 vs 15°C and 18 vs 12°C), lists genes whose response differs between hybrids and Western fish (interaction contrast), and gives an exploratory comparison with Southern fish for 15 vs 12°C. The calculations are in [`hybrid_magnitude_functions.R`](hybrid_magnitude_functions.R), which is sourced by the report and by the leave-one-out script below. Outputs: `results/DE/hybrid_response_magnitude/` and `results/figures/manuscript/fig_hybrid_response_magnitude.png`.
+
+[hybrid_magnitude_leave_one_out.R](https://github.com/CarlotaMG/corkwing_wrasse/blob/main/chapter1_rnaseq/scripts/DE/hybrid_magnitude_leave_one_out.R)
+
+Refits the interaction model 31 times (run 0 = all fish; runs 1–30 = one Western or hybrid fish left out) and recomputes the response-size ratio, giving its range across runs and an approximate stratified jackknife standard error. Each run writes one table; the run number is the optional fourth argument or, if omitted, read from `SLURM_ARRAY_TASK_ID`. Running the script without a run number does all missing runs and writes the combined summary. It sources [`DE_filters.R`](DE_filters.R) and [`hybrid_magnitude_functions.R`](hybrid_magnitude_functions.R), so it must be run from the `chapter1_rnaseq` folder.
+
+#### Usage
+
+```bash
+Rscript scripts/DE/hybrid_magnitude_leave_one_out.R <abundance_matrix> <sample_metadata.xlsx> <output_dir> [run_id]
+```
+
+#### Outputs
+- `<output_dir>/leave_one_out/run_XX.csv` (one per run)
+- `<output_dir>/leave_one_out_all_runs.csv` and `<output_dir>/leave_one_out_summary.csv`
 
 ### Results
 Full analysis report (code, plots, and summary tables): [Pairwise Differential Expression (Interaction Model)](https://carlotamg.github.io/corkwing_wrasse/chapter1_rnaseq/DE_reports/pairwise_contrast.html)

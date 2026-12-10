@@ -11,7 +11,7 @@
 
 <meta name="author" content="Carlota Myhre de Gouveia" />
 
-<meta name="date" content="2026-12-09" />
+<meta name="date" content="2026-12-10" />
 
 <title>Expression Trajectories</title>
 
@@ -1569,7 +1569,7 @@ border-radius: 0px;
 
 <h1 class="title toc-ignore">Expression Trajectories</h1>
 <h4 class="author">Carlota Myhre de Gouveia</h4>
-<h4 class="date">2026-12-09</h4>
+<h4 class="date">2026-12-10</h4>
 
 </div>
 
@@ -7288,6 +7288,370 @@ pairwise_dispersion %&gt;%
 dir.create(disp_dir, recursive = TRUE, showWarnings = FALSE)
 write_csv(dispersion_12, file.path(disp_dir, &quot;within_group_dispersion_12C_test.csv&quot;))
 write_csv(pairwise_dispersion, file.path(disp_dir, &quot;within_group_pairwise_distances.csv&quot;))</code></pre>
+<div id="hybrids-and-western-fish-at-15c-and-18c" class="section level3">
+<h3>Hybrids and Western fish at 15°C and 18°C</h3>
+<p>At 12°C, hybrids were about as variable as Western fish, but
+descriptively hybrids were more variable than Western fish at 15°C and
+18°C in every gene set (mean pairwise distances above). Hybrids and
+Western fish are both represented by five individuals at every
+temperature, so their dispersion can be compared at each temperature.
+The test statistic is the difference in mean distance to the group
+centroid (hybrid − Western), and the P-value is exact and one-sided
+(hybrids more variable): hybrid and Western labels are reassigned among
+the ten fish of a temperature in all 252 possible ways, recomputing the
+centroids each time. The combined test over 15°C and 18°C sums the two
+differences, with labels reassigned within each temperature (all 252 ×
+252 combinations). 12°C is included for comparison. Note that the hybrid
+groups differ in maternal origin (Southern female breeders for 1, 4 and
+2 of the five hybrids at 12°C, 15°C and 18°C), so greater hybrid
+variability cannot be separated from maternal effects.</p>
+<pre class="r"><code>hw_perm &lt;- function(m, grp) {
+  # all assignments of the 5 hybrid labels among the 10 fish
+  n &lt;- ncol(m)
+  combs &lt;- combn(n, sum(grp == &quot;H&quot;))
+  stat &lt;- function(h_idx) {
+    g &lt;- rep(&quot;W&quot;, n); g[h_idx] &lt;- &quot;H&quot;
+    d &lt;- dist_to_centroid(m, g)
+    mean(d[g == &quot;H&quot;]) - mean(d[g == &quot;W&quot;])
+  }
+  list(obs  = stat(which(grp == &quot;H&quot;)),
+       null = apply(combs, 2, stat))
+}
+
+dispersion_HW &lt;- bind_rows(lapply(names(dispersion_sets), function(set) {
+  genes &lt;- intersect(dispersion_sets[[set]], rownames(expr_matrix))
+  bind_rows(lapply(c(&quot;length-corrected&quot;, &quot;uncorrected&quot;), function(version) {
+    m &lt;- if (version == &quot;length-corrected&quot;) expr_matrix else expr_uncorrected
+    per_temp &lt;- lapply(c(&quot;12&quot;, &quot;15&quot;, &quot;18&quot;), function(t) {
+      idx &lt;- which(metadata$temperature == t &amp; metadata$origin %in% c(&quot;W&quot;, &quot;H&quot;))
+      grp &lt;- as.character(metadata$origin[idx])
+      stopifnot(sum(grp == &quot;H&quot;) == 5, sum(grp == &quot;W&quot;) == 5)
+      hw_perm(m[genes, idx, drop = FALSE], grp)
+    })
+    names(per_temp) &lt;- c(&quot;12&quot;, &quot;15&quot;, &quot;18&quot;)
+    rows &lt;- bind_rows(lapply(names(per_temp), function(t) {
+      p &lt;- per_temp[[t]]
+      data.frame(gene_set = set, version = version, temperature = t,
+                 diff_H_minus_W = p$obs,
+                 P_one_sided = mean(p$null &gt;= p$obs - 1e-12))
+    }))
+    # combined 15 + 18°C: all combinations of the two null distributions
+    comb_null &lt;- outer(per_temp[[&quot;15&quot;]]$null, per_temp[[&quot;18&quot;]]$null, `+`)
+    comb_obs  &lt;- per_temp[[&quot;15&quot;]]$obs + per_temp[[&quot;18&quot;]]$obs
+    bind_rows(rows, data.frame(gene_set = set, version = version,
+                               temperature = &quot;15 + 18&quot;,
+                               diff_H_minus_W = comb_obs,
+                               P_one_sided = mean(comb_null &gt;= comb_obs - 1e-12)))
+  }))
+}))
+
+knitr::kable(dispersion_HW, digits = 3,
+             caption = &quot;Dispersion of hybrids relative to Western fish (difference in mean distance to the group centroid, hybrid − Western) and exact one-sided permutation P-values (hybrids more variable)&quot;)</code></pre>
+<table>
+<caption>Dispersion of hybrids relative to Western fish (difference in
+mean distance to the group centroid, hybrid − Western) and exact
+one-sided permutation P-values (hybrids more variable)</caption>
+<colgroup>
+<col width="26%" />
+<col width="22%" />
+<col width="15%" />
+<col width="19%" />
+<col width="15%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">gene_set</th>
+<th align="left">version</th>
+<th align="left">temperature</th>
+<th align="right">diff_H_minus_W</th>
+<th align="right">P_one_sided</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Whole transcriptome</td>
+<td align="left">length-corrected</td>
+<td align="left">12</td>
+<td align="right">0.152</td>
+<td align="right">0.472</td>
+</tr>
+<tr class="even">
+<td align="left">Whole transcriptome</td>
+<td align="left">length-corrected</td>
+<td align="left">15</td>
+<td align="right">6.346</td>
+<td align="right">0.083</td>
+</tr>
+<tr class="odd">
+<td align="left">Whole transcriptome</td>
+<td align="left">length-corrected</td>
+<td align="left">18</td>
+<td align="right">1.986</td>
+<td align="right">0.476</td>
+</tr>
+<tr class="even">
+<td align="left">Whole transcriptome</td>
+<td align="left">length-corrected</td>
+<td align="left">15 + 18</td>
+<td align="right">8.332</td>
+<td align="right">0.128</td>
+</tr>
+<tr class="odd">
+<td align="left">Whole transcriptome</td>
+<td align="left">uncorrected</td>
+<td align="left">12</td>
+<td align="right">1.170</td>
+<td align="right">0.313</td>
+</tr>
+<tr class="even">
+<td align="left">Whole transcriptome</td>
+<td align="left">uncorrected</td>
+<td align="left">15</td>
+<td align="right">8.596</td>
+<td align="right">0.032</td>
+</tr>
+<tr class="odd">
+<td align="left">Whole transcriptome</td>
+<td align="left">uncorrected</td>
+<td align="left">18</td>
+<td align="right">5.586</td>
+<td align="right">0.325</td>
+</tr>
+<tr class="even">
+<td align="left">Whole transcriptome</td>
+<td align="left">uncorrected</td>
+<td align="left">15 + 18</td>
+<td align="right">14.182</td>
+<td align="right">0.023</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 1</td>
+<td align="left">length-corrected</td>
+<td align="left">12</td>
+<td align="right">0.551</td>
+<td align="right">0.111</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 1</td>
+<td align="left">length-corrected</td>
+<td align="left">15</td>
+<td align="right">2.876</td>
+<td align="right">0.008</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 1</td>
+<td align="left">length-corrected</td>
+<td align="left">18</td>
+<td align="right">0.734</td>
+<td align="right">0.429</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 1</td>
+<td align="left">length-corrected</td>
+<td align="left">15 + 18</td>
+<td align="right">3.610</td>
+<td align="right">0.057</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 1</td>
+<td align="left">uncorrected</td>
+<td align="left">12</td>
+<td align="right">0.885</td>
+<td align="right">0.115</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 1</td>
+<td align="left">uncorrected</td>
+<td align="left">15</td>
+<td align="right">3.152</td>
+<td align="right">0.004</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 1</td>
+<td align="left">uncorrected</td>
+<td align="left">18</td>
+<td align="right">1.354</td>
+<td align="right">0.381</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 1</td>
+<td align="left">uncorrected</td>
+<td align="left">15 + 18</td>
+<td align="right">4.506</td>
+<td align="right">0.025</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 2</td>
+<td align="left">length-corrected</td>
+<td align="left">12</td>
+<td align="right">0.075</td>
+<td align="right">0.468</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 2</td>
+<td align="left">length-corrected</td>
+<td align="left">15</td>
+<td align="right">2.914</td>
+<td align="right">0.067</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 2</td>
+<td align="left">length-corrected</td>
+<td align="left">18</td>
+<td align="right">1.148</td>
+<td align="right">0.476</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 2</td>
+<td align="left">length-corrected</td>
+<td align="left">15 + 18</td>
+<td align="right">4.062</td>
+<td align="right">0.159</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 2</td>
+<td align="left">uncorrected</td>
+<td align="left">12</td>
+<td align="right">0.335</td>
+<td align="right">0.369</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 2</td>
+<td align="left">uncorrected</td>
+<td align="left">15</td>
+<td align="right">3.208</td>
+<td align="right">0.032</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 2</td>
+<td align="left">uncorrected</td>
+<td align="left">18</td>
+<td align="right">2.015</td>
+<td align="right">0.440</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 2</td>
+<td align="left">uncorrected</td>
+<td align="left">15 + 18</td>
+<td align="right">5.224</td>
+<td align="right">0.092</td>
+</tr>
+<tr class="odd">
+<td align="left">Interaction genes</td>
+<td align="left">length-corrected</td>
+<td align="left">12</td>
+<td align="right">0.441</td>
+<td align="right">0.190</td>
+</tr>
+<tr class="even">
+<td align="left">Interaction genes</td>
+<td align="left">length-corrected</td>
+<td align="left">15</td>
+<td align="right">3.155</td>
+<td align="right">0.040</td>
+</tr>
+<tr class="odd">
+<td align="left">Interaction genes</td>
+<td align="left">length-corrected</td>
+<td align="left">18</td>
+<td align="right">1.326</td>
+<td align="right">0.456</td>
+</tr>
+<tr class="even">
+<td align="left">Interaction genes</td>
+<td align="left">length-corrected</td>
+<td align="left">15 + 18</td>
+<td align="right">4.480</td>
+<td align="right">0.119</td>
+</tr>
+<tr class="odd">
+<td align="left">Interaction genes</td>
+<td align="left">uncorrected</td>
+<td align="left">12</td>
+<td align="right">0.657</td>
+<td align="right">0.103</td>
+</tr>
+<tr class="even">
+<td align="left">Interaction genes</td>
+<td align="left">uncorrected</td>
+<td align="left">15</td>
+<td align="right">3.584</td>
+<td align="right">0.024</td>
+</tr>
+<tr class="odd">
+<td align="left">Interaction genes</td>
+<td align="left">uncorrected</td>
+<td align="left">18</td>
+<td align="right">1.469</td>
+<td align="right">0.488</td>
+</tr>
+<tr class="even">
+<td align="left">Interaction genes</td>
+<td align="left">uncorrected</td>
+<td align="left">15 + 18</td>
+<td align="right">5.053</td>
+<td align="right">0.097</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 2b</td>
+<td align="left">length-corrected</td>
+<td align="left">12</td>
+<td align="right">0.494</td>
+<td align="right">0.099</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 2b</td>
+<td align="left">length-corrected</td>
+<td align="left">15</td>
+<td align="right">0.821</td>
+<td align="right">0.024</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 2b</td>
+<td align="left">length-corrected</td>
+<td align="left">18</td>
+<td align="right">0.757</td>
+<td align="right">0.389</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 2b</td>
+<td align="left">length-corrected</td>
+<td align="left">15 + 18</td>
+<td align="right">1.578</td>
+<td align="right">0.058</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 2b</td>
+<td align="left">uncorrected</td>
+<td align="left">12</td>
+<td align="right">0.658</td>
+<td align="right">0.056</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 2b</td>
+<td align="left">uncorrected</td>
+<td align="left">15</td>
+<td align="right">0.973</td>
+<td align="right">0.008</td>
+</tr>
+<tr class="odd">
+<td align="left">Tier 2b</td>
+<td align="left">uncorrected</td>
+<td align="left">18</td>
+<td align="right">0.956</td>
+<td align="right">0.214</td>
+</tr>
+<tr class="even">
+<td align="left">Tier 2b</td>
+<td align="left">uncorrected</td>
+<td align="left">15 + 18</td>
+<td align="right">1.929</td>
+<td align="right">0.013</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>write_csv(dispersion_HW, file.path(disp_dir, &quot;within_group_dispersion_HW_test.csv&quot;))</code></pre>
+</div>
 </div>
 <div id="data-for-manuscript-figures" class="section level2">
 <h2>Data for manuscript figures</h2>
