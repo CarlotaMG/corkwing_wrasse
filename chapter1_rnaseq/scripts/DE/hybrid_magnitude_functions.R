@@ -207,3 +207,60 @@ hybrid_magnitude <- function(dds, min_mean = 10, alpha = 0.05,
 
   out
 }
+
+# ------------------------------------------------------------------
+# Hybrid response relative to the average of the two parental responses
+#
+# For each temperature step, the noise-corrected response size (as in
+# hybrid_magnitude()) of hybrids (H), Western (W) and Southern (S) fish and
+# of the parental average ((W + S) / 2), using genes with a mean normalized
+# count >= min_mean and reads in all six groups compared. Ratios are NA where
+# a corrected signal is zero or negative. No standard error is given, because
+# Southern fish are represented by two individuals at 15 and 18 °C (one at
+# 18 °C when L1158 is excluded), and with one dispersion estimate per gene the
+# Southern noise is probably underestimated, which pushes the hybrid /
+# parental-average ratio down.
+# ------------------------------------------------------------------
+
+parental_average_ratio <- function(dds, min_mean = 10, label = "all fish") {
+  cn <- DESeq2::resultsNames(dds)
+  cvec <- function(...) {
+    w <- c(...)
+    stopifnot(all(names(w) %in% cn))
+    v <- setNames(rep(0, length(cn)), cn)
+    v[names(w)] <- w
+    v
+  }
+  t15 <- cvec(temperature_15_vs_12 = 1); t18 <- cvec(temperature_18_vs_12 = 1)
+  H15 <- t15 + cvec(originH.temperature15 = 1); H18 <- t18 + cvec(originH.temperature18 = 1)
+  S15 <- t15 + cvec(originS.temperature15 = 1); S18 <- t18 + cvec(originS.temperature18 = 1)
+  steps <- list(
+    "15_vs_12" = list(a = "15", b = "12", W = t15,       H = H15,       S = S15),
+    "18_vs_15" = list(a = "18", b = "15", W = t18 - t15, H = H18 - H15, S = S18 - S15),
+    "18_vs_12" = list(a = "18", b = "12", W = t18,       H = H18,       S = S18)
+  )
+  cts <- DESeq2::counts(dds)
+  grp <- as.character(SummarizedExperiment::colData(dds)$condition)
+  all_zero <- function(g) rowSums(cts[, grp == g, drop = FALSE]) == 0
+  msig <- function(r, i) mean(r$log2FoldChange[i]^2) - mean(r$lfcSE[i]^2)
+  ratio <- function(n, d) if (!is.na(n) && !is.na(d) && n > 0 && d > 0) sqrt(n / d) else NA_real_
+
+  do.call(rbind, lapply(names(steps), function(st) {
+    s  <- steps[[st]]
+    rs <- lapply(list(W = s$W, H = s$H, S = s$S, M = (s$W + s$S) / 2),
+                 function(v) DESeq2::results(dds, contrast = v))
+    groups <- as.vector(outer(c("W", "H", "S"), c(s$a, s$b), paste0))
+    zero <- Reduce(`|`, lapply(groups, all_zero))
+    ok <- !zero & rs$W$baseMean >= min_mean &
+      Reduce(`&`, lapply(rs, function(r) !is.na(r$log2FoldChange) & is.finite(r$lfcSE)))
+    sig <- sapply(rs, msig, i = ok)
+    data.frame(
+      contrast = st, fish = label, n_genes = sum(ok),
+      hybrid_west          = ratio(sig[["H"]], sig[["W"]]),
+      south_west           = ratio(sig[["S"]], sig[["W"]]),
+      parental_avg_west    = ratio(sig[["M"]], sig[["W"]]),
+      hybrid_parental_avg  = ratio(sig[["H"]], sig[["M"]]),
+      stringsAsFactors = FALSE
+    )
+  }))
+}

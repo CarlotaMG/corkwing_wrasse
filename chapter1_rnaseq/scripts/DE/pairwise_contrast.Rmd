@@ -2368,6 +2368,22 @@ knitr::kable(
 )
 ```
 
+### Hybrid response relative to the parental average
+
+Between 15°C and 18°C, Southern fish changed little while Western fish continued to change, so a hybrid response intermediate between the parents would be smaller than the Western response without being dampened. The hybrid response is therefore also compared with the average of the Western and Southern responses (same noise-corrected size; genes with a mean count of at least 10 and reads in all six groups compared), with all fish and with the model refitted without L1158. No standard error is given: Southern fish are represented by two individuals at 15°C and 18°C (one at 18°C without L1158), and with one dispersion estimate per gene the Southern noise is probably underestimated, which pushes the hybrid / parental-average ratio down.
+
+```{r hybrid_parental_average}
+parental_avg <- rbind(
+  parental_average_ratio(dds_interaction, min_mean = 10, label = "all fish"),
+  parental_average_ratio(dds_no1158,      min_mean = 10, label = "without L1158")
+)
+write_csv(parental_avg, file.path(mag_dir, "hybrid_vs_parental_average.csv"))
+knitr::kable(
+  parental_avg %>% mutate(across(where(is.double), ~ round(.x, 3))),
+  caption = "Noise-corrected response size relative to Western fish and to the parental average ((Western + Southern) / 2), with all fish and without L1158. NA: corrected signal zero or negative."
+)
+```
+
 ```{r hybrid_response_magnitude_figure, fig.width = 10, fig.height = 7}
 step_labels <- c("15_vs_12" = "15 vs 12°C", "18_vs_15" = "18 vs 15°C", "18_vs_12" = "18 vs 12°C")
 

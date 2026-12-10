@@ -6506,14 +6506,14 @@ unreliable.</caption>
 <tr class="even">
 <td align="left">15_vs_12</td>
 <td align="left">mean count &gt;= 10, without count outliers</td>
-<td align="right">33437</td>
-<td align="right">0.781</td>
-<td align="right">0.701</td>
-<td align="right">0.639</td>
-<td align="right">0.5630</td>
-<td align="right">0.842</td>
-<td align="right">0.815</td>
-<td align="right">0.866</td>
+<td align="right">33386</td>
+<td align="right">0.772</td>
+<td align="right">0.690</td>
+<td align="right">0.643</td>
+<td align="right">0.5650</td>
+<td align="right">0.838</td>
+<td align="right">0.813</td>
+<td align="right">0.858</td>
 <td align="right">0.803</td>
 </tr>
 <tr class="odd">
@@ -6551,22 +6551,22 @@ unreliable.</caption>
 <td align="right">0.910</td>
 <td align="right">0.7970</td>
 <td align="right">0.625</td>
-<td align="right">0.598</td>
+<td align="right">0.597</td>
 <td align="right">0.653</td>
 <td align="right">0.589</td>
 </tr>
 <tr class="even">
 <td align="left">18_vs_15</td>
 <td align="left">mean count &gt;= 10, without count outliers</td>
-<td align="right">33448</td>
-<td align="right">0.675</td>
-<td align="right">0.515</td>
-<td align="right">0.525</td>
-<td align="right">0.1660</td>
-<td align="right">0.429</td>
-<td align="right">0.366</td>
-<td align="right">0.481</td>
-<td align="right">0.658</td>
+<td align="right">33393</td>
+<td align="right">0.657</td>
+<td align="right">0.499</td>
+<td align="right">0.517</td>
+<td align="right">0.1440</td>
+<td align="right">0.400</td>
+<td align="right">0.336</td>
+<td align="right">0.454</td>
+<td align="right">0.657</td>
 </tr>
 <tr class="odd">
 <td align="left">18_vs_12</td>
@@ -6590,8 +6590,8 @@ unreliable.</caption>
 <td align="right">0.498</td>
 <td align="right">0.4350</td>
 <td align="right">0.842</td>
-<td align="right">0.824</td>
-<td align="right">0.862</td>
+<td align="right">0.823</td>
+<td align="right">0.861</td>
 <td align="right">0.848</td>
 </tr>
 <tr class="odd">
@@ -6604,21 +6604,21 @@ unreliable.</caption>
 <td align="right">0.8950</td>
 <td align="right">0.829</td>
 <td align="right">0.818</td>
-<td align="right">0.843</td>
+<td align="right">0.842</td>
 <td align="right">0.793</td>
 </tr>
 <tr class="even">
 <td align="left">18_vs_12</td>
 <td align="left">mean count &gt;= 10, without count outliers</td>
-<td align="right">33430</td>
-<td align="right">0.933</td>
-<td align="right">0.806</td>
-<td align="right">0.732</td>
-<td align="right">0.6710</td>
-<td align="right">0.827</td>
-<td align="right">0.809</td>
-<td align="right">0.845</td>
-<td align="right">0.823</td>
+<td align="right">33382</td>
+<td align="right">0.923</td>
+<td align="right">0.799</td>
+<td align="right">0.733</td>
+<td align="right">0.6740</td>
+<td align="right">0.830</td>
+<td align="right">0.814</td>
+<td align="right">0.846</td>
+<td align="right">0.822</td>
 </tr>
 </tbody>
 </table>
@@ -6740,7 +6740,7 @@ precise (see mean standard errors).</caption>
 <td align="right">0.594</td>
 <td align="right">0.666</td>
 <td align="right">0.642</td>
-<td align="right">0.626</td>
+<td align="right">0.625</td>
 <td align="right">0.659</td>
 <td align="right">0.344</td>
 <td align="right">0.458</td>
@@ -6752,8 +6752,8 @@ precise (see mean standard errors).</caption>
 <td align="right">0.594</td>
 <td align="right">0.663</td>
 <td align="right">0.849</td>
-<td align="right">0.826</td>
-<td align="right">0.872</td>
+<td align="right">0.825</td>
+<td align="right">0.873</td>
 <td align="right">0.344</td>
 <td align="right">0.349</td>
 </tr>
@@ -6768,6 +6768,110 @@ precise (see mean standard errors).</caption>
 <td align="right">1.350</td>
 <td align="right">0.458</td>
 <td align="right">0.349</td>
+</tr>
+</tbody>
+</table>
+<div id="hybrid-response-relative-to-the-parental-average" class="section level3">
+<h3>Hybrid response relative to the parental average</h3>
+<p>Between 15°C and 18°C, Southern fish changed little while Western
+fish continued to change, so a hybrid response intermediate between the
+parents would be smaller than the Western response without being
+dampened. The hybrid response is therefore also compared with the
+average of the Western and Southern responses (same noise-corrected
+size; genes with a mean count of at least 10 and reads in all six groups
+compared), with all fish and with the model refitted without L1158. No
+standard error is given: Southern fish are represented by two
+individuals at 15°C and 18°C (one at 18°C without L1158), and with one
+dispersion estimate per gene the Southern noise is probably
+underestimated, which pushes the hybrid / parental-average ratio
+down.</p>
+<pre class="r"><code>parental_avg &lt;- rbind(
+  parental_average_ratio(dds_interaction, min_mean = 10, label = &quot;all fish&quot;),
+  parental_average_ratio(dds_no1158,      min_mean = 10, label = &quot;without L1158&quot;)
+)
+write_csv(parental_avg, file.path(mag_dir, &quot;hybrid_vs_parental_average.csv&quot;))
+knitr::kable(
+  parental_avg %&gt;% mutate(across(where(is.double), ~ round(.x, 3))),
+  caption = &quot;Noise-corrected response size relative to Western fish and to the parental average ((Western + Southern) / 2), with all fish and without L1158. NA: corrected signal zero or negative.&quot;
+)</code></pre>
+<table style="width:100%;">
+<caption>Noise-corrected response size relative to Western fish and to
+the parental average ((Western + Southern) / 2), with all fish and
+without L1158. NA: corrected signal zero or negative.</caption>
+<colgroup>
+<col width="9%" />
+<col width="15%" />
+<col width="8%" />
+<col width="13%" />
+<col width="11%" />
+<col width="19%" />
+<col width="21%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">contrast</th>
+<th align="left">fish</th>
+<th align="right">n_genes</th>
+<th align="right">hybrid_west</th>
+<th align="right">south_west</th>
+<th align="right">parental_avg_west</th>
+<th align="right">hybrid_parental_avg</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">15_vs_12</td>
+<td align="left">all fish</td>
+<td align="right">33306</td>
+<td align="right">0.849</td>
+<td align="right">1.322</td>
+<td align="right">1.173</td>
+<td align="right">0.724</td>
+</tr>
+<tr class="even">
+<td align="left">18_vs_15</td>
+<td align="left">all fish</td>
+<td align="right">33266</td>
+<td align="right">0.452</td>
+<td align="right">0.694</td>
+<td align="right">0.640</td>
+<td align="right">0.706</td>
+</tr>
+<tr class="odd">
+<td align="left">18_vs_12</td>
+<td align="left">all fish</td>
+<td align="right">33326</td>
+<td align="right">0.832</td>
+<td align="right">0.603</td>
+<td align="right">0.754</td>
+<td align="right">1.105</td>
+</tr>
+<tr class="even">
+<td align="left">15_vs_12</td>
+<td align="left">without L1158</td>
+<td align="right">33305</td>
+<td align="right">0.875</td>
+<td align="right">1.342</td>
+<td align="right">1.181</td>
+<td align="right">0.741</td>
+</tr>
+<tr class="odd">
+<td align="left">18_vs_15</td>
+<td align="left">without L1158</td>
+<td align="right">32956</td>
+<td align="right">0.461</td>
+<td align="right">NA</td>
+<td align="right">0.458</td>
+<td align="right">1.006</td>
+</tr>
+<tr class="even">
+<td align="left">18_vs_12</td>
+<td align="left">without L1158</td>
+<td align="right">32979</td>
+<td align="right">0.839</td>
+<td align="right">1.051</td>
+<td align="right">0.987</td>
+<td align="right">0.850</td>
 </tr>
 </tbody>
 </table>
@@ -6813,6 +6917,7 @@ grid::pushViewport(grid::viewport(layout = grid::grid.layout(2, 1)))
 print(p_scatter, vp = grid::viewport(layout.pos.row = 1, layout.pos.col = 1))
 print(p_density, vp = grid::viewport(layout.pos.row = 2, layout.pos.col = 1))
 invisible(dev.off())</code></pre>
+</div>
 </div>
 <div id="save-full-results-for-the-manuscript-ma-figures" class="section level2">
 <h2>Save full results for the manuscript MA figures</h2>
