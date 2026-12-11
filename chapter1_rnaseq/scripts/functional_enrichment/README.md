@@ -12,7 +12,7 @@ Main gene sets:
 
 - Tier 1, Tier 2 and Tier 2b
 - Interaction genes
-- Tier 3 inheritance categories (South-like, West-like, misexpressed; per temperature and combined)
+- Tier 3 inheritance categories (South-dominant, West-dominant, misexpressed; per temperature and combined)
 - Intersections between Tier 1 or Tier 2b and Tier 3
 - Selected pairwise contrasts (shared and origin-specific temperature responses; South–West divergence at 18°C, including sets robust to the exclusion of L1158)
 

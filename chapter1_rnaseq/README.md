@@ -30,10 +30,10 @@ See the [Gene Set Framework](scripts/DE/README.md#gene-set-framework) for defini
 
 - **A. [Transcriptome Assembly and Quantification](scripts/assembly/README.md)** (including read quality control)
 - **B. [Sample Clustering](scripts/sample_clustering/README.md)**
-- **C–E. [Differential Expression](scripts/DE/README.md)**: model assessment (C), differential expression (D) and gene-set derivation (E)
-- **F. [Functional Annotation](scripts/annotation/README.md)**
-- **G. [Functional Enrichment](scripts/functional_enrichment/README.md)**
-- **H. [Expression Trajectories](scripts/expression_trajectories/README.md)**
+- **C–F. [Differential Expression](scripts/DE/README.md)**: model assessment (C), differential expression (D), gene-set derivation (E) and [size of the hybrid temperature response](scripts/DE/README.md#size-of-the-hybrid-temperature-response) (F)
+- **G. [Functional Annotation](scripts/annotation/README.md)**
+- **H. [Functional Enrichment](scripts/functional_enrichment/README.md)**
+- **I. [Expression Trajectories](scripts/expression_trajectories/README.md)**
 
 ### Order of analyses
 

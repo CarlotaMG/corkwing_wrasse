@@ -27,7 +27,7 @@ Differential expression results are interpreted using gene sets defined by their
   Genes differentially expressed between Southern and Western fish that also show significant origin × temperature interactions, i.e. population divergence that depends on temperature.
 
 - **Tier 3: Hybrid expression inheritance**  
-  Isoforms classified at each temperature by how hybrid expression relates to the parental populations: conserved, additive, parent-like (South-like or West-like) or misexpressed (differentially expressed from both parents, either between the parental values or outside the parental range). Classified isoforms are collapsed to Trinity genes to obtain gene-level Tier 3 sets.
+  Trinity genes classified at each temperature by how hybrid expression relates to the parental populations (Coolon et al., 2014): conserved (hybrids differ from neither parent), South- or West-dominant (hybrids differ from one parent only), additive (hybrids differ from both parents and lie between them) or misexpressed (hybrids differ from both parents and lie outside the parental range). The classification was also run for isoforms, for comparison.
 
 ---
 
@@ -97,11 +97,11 @@ Full analysis report (code, plots, and summary tables): [Tier 3 Differential Exp
 - Gene-level abundance matrix
 - Sample metadata
 - Tier 1 and Tier 2b gene sets (Step 2)
-- Isoform-level misexpressed and parent-like isoforms (above), for comparison
+- Isoform-level misexpressed, South-dominant and West-dominant isoforms (above), for comparison
 #### Outputs
 - Gene-level inheritance classification per temperature (all individuals, and 18°C without L1158)
 - Summary of inheritance categories per temperature
-- Misexpressed, South-like and West-like gene lists per temperature
+- Misexpressed, South-dominant and West-dominant gene lists per temperature
 
 ---
 
