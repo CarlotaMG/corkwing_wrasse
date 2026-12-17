@@ -182,29 +182,6 @@ awk 'FNR > 1 || NR == 1' results/qc/read_stats/*_raw_depth.tsv > results/qc/all_
 
 ---
 
-## Storage of results
-
-QC results are not tracked by git (`results/` is in `.gitignore`). On Saga, `chapter2_wgs/results` is a link to the work area (`/cluster/work/users/carlota/chapter2_wgs/results`). After the QC jobs, results were copied from Saga with `rsync`, run from `chapter2_wgs/` in each copy of the repository:
-
-- the external data disk keeps a full copy of `results/qc/` (FastQC, MultiQC, read statistics);
-- the local PC keeps only the MultiQC reports and read statistics tables (a few MB), to view the reports.
-
-```bash
-SAGA=carlota@saga.sigma2.no:/cluster/work/users/carlota/chapter2_wgs/results/qc
-
-# External disk: full QC results (-rt, not -a: the disk does not keep Linux permissions)
-mkdir -p results/qc
-rsync -rtv "$SAGA"/ results/qc/
-
-# Local PC: MultiQC reports and read statistics only
-mkdir -p results/qc
-rsync -rtv --include='multiQC/***' --include='read_stats/***' --include='*_raw_depth.tsv' --exclude='*' "$SAGA"/ results/qc/
-```
-
-Add `-n` to either `rsync` command for a dry run that only lists the files to copy.
-
----
-
 ## Execution Environment
 
 All steps were run on the Saga (Sigma2) HPC cluster using SLURM, with the following modules:
