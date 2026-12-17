@@ -4,14 +4,14 @@ chapter1_rnaseq/data/
 chapter1_rnaseq/resources/
 chapter1_rnaseq/results/
 chapter1_rnaseq/jobs/
-chapter2_wgs/data/
-chapter2_wgs/results/
-chapter2_wgs/jobs/
-chapter2_wgs/resources/
-chapter3_wgs/data/
-chapter3_wgs/results/
-chapter3_wgs/jobs/
-chapter3_wgs/resources/
+chapter2_wgs/data
+chapter2_wgs/results
+chapter2_wgs/jobs
+chapter2_wgs/resources
+chapter3_wgs/data
+chapter3_wgs/results
+chapter3_wgs/jobs
+chapter3_wgs/resources
 
 # Personal rendering helpers (reports can be rendered directly from the .Rmd files)
 chapter1_rnaseq/scripts/**/knit_*.R
